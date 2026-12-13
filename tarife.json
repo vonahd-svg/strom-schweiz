@@ -1,0 +1,146 @@
+{
+ "stand": "13.12.2026 – Tarifblätter 2026/2027, BFE Referenz-Marktpreis bis Q3 2026",
+ "einheit": "Rp./kWh exkl. MWST, Anlagen unter 30 kW; Referenz-Marktpreis in CHF/MWh",
+ "tarife": [
+  {
+   "werk": "EKZ",
+   "jahr": 2027,
+   "modell": "Spot dynamisch",
+   "basis": "spot",
+   "hkn": [
+    3,
+    0.5
+   ],
+   "min": 6,
+   "energie": "Day-Ahead-Spot zum Einspeisezeitpunkt",
+   "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf"
+  },
+  {
+   "werk": "AEW Spotmarktpreis",
+   "jahr": 2027,
+   "modell": "Spot dynamisch",
+   "basis": "spot",
+   "hkn": [
+    0,
+    0
+   ],
+   "min": 6,
+   "energie": "Day-Ahead-Spot, Viertelstunde",
+   "url": "https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Spotmarktpreis_2027.pdf"
+  },
+  {
+   "werk": "AEW Fixpreis",
+   "jahr": 2027,
+   "modell": "Fixpreis",
+   "basis": "fix",
+   "fix": [
+    8.2,
+    8.2
+   ],
+   "hkn": null,
+   "energie": "8.20 inkl. HKN (2–30 kW)",
+   "url": "https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Fixpreis_2027.pdf"
+  },
+  {
+   "werk": "Stadtwerk Winterthur",
+   "jahr": 2026,
+   "modell": "Saisonaler Fixpreis",
+   "basis": "fix",
+   "fix": [
+    9.5,
+    8
+   ],
+   "hkn": [
+    3.5,
+    2
+   ],
+   "energie": "9.50 Winter / 8.00 Sommer (mit Eigenverbrauch)",
+   "url": "https://stadtwerk.winterthur.ch/dam/jcr:a3d44045-9f50-4f71-9cda-fdc2841ef0ec/Produktblatt%20Einspeiseverg%C3%BCtung%202026.pdf"
+  },
+  {
+   "werk": "ewz",
+   "jahr": 2027,
+   "modell": "Fixpreis",
+   "basis": "fix",
+   "fix": [
+    12.91,
+    12.91
+   ],
+   "hkn": null,
+   "energie": "12.91 total (gemäss Medienbericht)",
+   "url": "https://www.pv-magazine.de/2026/11/19/ewz-bietet-1291-rappen-pro-kilowattstunde-fuer-ueberschusseinspeisung-aus-photovoltaik-anlagen-ab-2027/"
+  },
+  {
+   "werk": "Repower",
+   "jahr": 2026,
+   "modell": "Referenz-Marktpreis",
+   "basis": "ref",
+   "hkn": [
+    0.5,
+    0.2
+   ],
+   "min": 6,
+   "energie": "BFE-Quartalspreis, min. 6.0",
+   "url": "https://www.repower.com/new-media/i0fnpq4t/rueckliefertarife_2026.pdf"
+  },
+  {
+   "werk": "EW Dietlikon",
+   "jahr": 2027,
+   "modell": "Referenz-Marktpreis",
+   "basis": "ref",
+   "hkn": [
+    0,
+    0
+   ],
+   "min": 6,
+   "energie": "BFE-Quartalspreis, min. 6.0, ohne HKN",
+   "url": "https://www.dietlikon.ch/public/upload/assets/5533/R%C3%BCcklieferungstarif%20Photovoltaik%3B%202027.pdf?fp=2"
+  }
+ ],
+ "referenzMarktpreis": [
+  [
+   "Q1 24",
+   61.97
+  ],
+  [
+   "Q2 24",
+   35.07
+  ],
+  [
+   "Q3 24",
+   33.42
+  ],
+  [
+   "Q4 24",
+   87.51
+  ],
+  [
+   "Q1 25",
+   103.8
+  ],
+  [
+   "Q2 25",
+   27.59
+  ],
+  [
+   "Q3 25",
+   57.31
+  ],
+  [
+   "Q4 25",
+   95.08
+  ],
+  [
+   "Q1 26",
+   102.66
+  ],
+  [
+   "Q2 26",
+   38.96
+  ],
+  [
+   "Q3 26",
+   85.4
+  ]
+ ]
+}
