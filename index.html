@@ -197,7 +197,17 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 {
-const API = 'https://api.energy-charts.info/v2/';
+let API = 'https://api.energy-charts.info/v2/';
+let FX = 'https://api.frankfurter.app/latest?from=EUR&to=CHF';
+let PROXY = '';
+/* Proxy-Adresse aus config.json (nötig, weil die Datenquellen Browser-Abfragen von fremden Seiten blockieren) */
+async function loadConfig() {
+  try {
+    const r = await fetch('config.json', {cache: 'no-store'}); if (!r.ok) return;
+    const j = await r.json();
+    if (j.proxy && /^https:\/\//.test(j.proxy)) { PROXY = j.proxy.replace(/\/+$/, ''); API = PROXY + '/ec/v2/'; FX = PROXY + '/fx/latest?from=EUR&to=CHF'; }
+  } catch (e) { /* ohne config.json direkt abfragen */ }
+}
 const TZ = 'Europe/Zurich';
 const $ = (id) => document.getElementById(id);
 const nf = (v, d = 1) => v == null || isNaN(v) ? '–' : v.toLocaleString('de-CH', {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -280,7 +290,7 @@ const winter = (d = new Date()) => { const m = +new Intl.DateTimeFormat('en', {t
 
 /* ---------- Laden ---------- */
 async function loadFx() {
-  try { const j = await getJSON('https://api.frankfurter.app/latest?from=EUR&to=CHF'); S.fx = j.rates.CHF; S.fxSrc = 'EZB ' + j.date; }
+  try { const j = await getJSON(FX); S.fx = j.rates.CHF; S.fxSrc = 'EZB ' + j.date; }
   catch (e) { S.fx = 0.93; S.fxSrc = 'Ersatzkurs 0.93 (EZB nicht erreichbar)'; }
 }
 async function loadAll() {
@@ -300,7 +310,7 @@ async function loadAll() {
   renderAll();
   const nErr = Object.keys(S.errors).length;
   const t = new Date().toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
-  if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', `Keine Verbindung zu den Datenquellen (${t}). Bitte Internet prüfen.`);
+  if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', PROXY ? `Keine Verbindung über den Proxy (${t}). Proxy-Adresse in config.json prüfen.` : `Datenquellen blockieren direkte Abfragen (${t}). Bitte Proxy-Adresse in config.json eintragen.`);
   else if (nErr) setStatus('err', `Aktualisiert ${t}, ${nErr} Quelle(n) nicht erreichbar`);
   else setStatus('', `Aktualisiert ${t} · Kurs EUR/CHF ${nf(S.fx, 4)} (${S.fxSrc})`);
 }
@@ -533,7 +543,7 @@ else {
   let last = 0;
   const refresh = () => { last = Date.now(); loadAll(); loadFreq(); };
   $('reload').addEventListener('click', refresh);
-  refresh();
+  loadConfig().then(refresh);
   setInterval(() => { if (!document.hidden && Date.now() - last > 5 * 60e3) refresh(); }, 30e3);
   setInterval(loadFreq, 30e3);
   /* Beim Zurückkehren in die App sofort neu laden, wenn die Daten älter als 1 Minute sind */
