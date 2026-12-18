@@ -100,7 +100,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 <main class="wrap">
   <section class="tiles" aria-label="Kennzahlen">
     <div class="tile"><div class="lab">Verbrauch (Last)</div><div class="v"><span id="k-last">–</span><small>GW</small></div><div class="s" id="k-last-s">&nbsp;</div></div>
-    <div class="tile"><div class="lab">Inlanderzeugung</div><div class="v"><span id="k-prod">–</span><small>GW</small></div><div class="s">inkl. PV-Hochrechnung</div></div>
+    <div class="tile"><div class="lab">Inlanderzeugung gemeldet</div><div class="v"><span id="k-prod">–</span><small>GW</small></div><div class="s" id="k-prod-s">gemeldete Kraftwerke + PV</div></div>
     <div class="tile"><div class="lab">PV Schweiz (Hochrechnung)</div><div class="v"><span id="k-pv">–</span><small>MW</small></div><div class="s" id="k-pv-s">&nbsp;</div></div>
     <div class="tile"><div class="lab" id="k-imp-l">Netto-Import</div><div class="v"><span id="k-imp">–</span><small>GW</small></div><div class="s" id="k-imp-s">&nbsp;</div></div>
     <div class="tile accent"><div class="lab">Strompreis jetzt</div><div class="v"><span id="k-preis">–</span><small>Rp./kWh</small></div><div class="s" id="k-preis-s">Day-Ahead Börse CH</div></div>
@@ -109,7 +109,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 
   <section class="card" id="mix">
     <h2 id="mix-h">Erzeugung und Verbrauch</h2>
-    <p class="note">Stündliche Erzeugung nach Technologie, PV als Hochrechnung, oben drauf der Netto-Import. Die Linie ist der Landesverbrauch. Gestern und heute.</p>
+    <p class="note">Stündliche Erzeugung nach Technologie, PV als Hochrechnung, darauf der Netto-Import. Die Linie ist der Landesverbrauch. Grau gestrichelt ist die Differenz: Produktion, die Swissgrid nicht in Echtzeit an ENTSO-E meldet (u.a. Kleinwasserkraft, Kehrichtverbrennung, Biomasse), plus Meldelücken der letzten Stunden. Gestern und heute.</p>
     <div class="chart"><canvas id="c-mix" role="img" aria-label="Gestapelte Erzeugung nach Technologie mit Import und Verbrauchslinie"></canvas></div>
   </section>
 
@@ -163,7 +163,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 
   <section class="card" id="frequenz">
     <h2>Netzfrequenz, letzte 15 Minuten</h2>
-    <p class="note">Sekundenwerte, alle 30 Sekunden neu. Die Schweiz ist Teil des kontinentaleuropäischen Verbundnetzes, die Frequenz ist überall gleich. Bei ±200 mHz ist die Primärregelleistung voll aktiviert.</p>
+    <p class="note">Sekundenwerte, jede Minute neu. Die Schweiz ist Teil des kontinentaleuropäischen Verbundnetzes, die Frequenz ist überall gleich. Bei ±200 mHz ist die Primärregelleistung voll aktiviert.</p>
     <div class="chart sm"><canvas id="c-freq" role="img" aria-label="Verlauf der Netzfrequenz"></canvas></div>
     <div class="kv"><div><b id="f-min">–</b><span>Minimum Hz</span></div><div><b id="f-max">–</b><span>Maximum Hz</span></div><div><b id="f-sd">–</b><span>Streuung mHz</span></div></div>
   </section>
@@ -214,7 +214,12 @@ const nf = (v, d = 1) => v == null || isNaN(v) ? '–' : v.toLocaleString('de-CH
 const hhmm = (t) => new Date(t).toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
 const dayLab = (t) => new Date(t).toLocaleDateString('de-CH', {timeZone: TZ, weekday: 'short', day: 'numeric', month: 'numeric'});
 const ymd = (d) => new Intl.DateTimeFormat('sv-SE', {timeZone: TZ}).format(d);
-const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+let probe = null;
+const css = (n) => {
+  if (!probe) { probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe); }
+  probe.style.color = ''; probe.style.color = `var(${n})`;
+  return getComputedStyle(probe).color || '#888';
+};
 const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
 
 /* Farben je Technologie */
@@ -311,7 +316,7 @@ async function loadAll() {
   const nErr = Object.keys(S.errors).length;
   const t = new Date().toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
   if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', PROXY ? `Keine Verbindung über den Proxy (${t}). Proxy-Adresse in config.json prüfen.` : `Datenquellen blockieren direkte Abfragen (${t}). Bitte Proxy-Adresse in config.json eintragen.`);
-  else if (nErr) setStatus('err', `Aktualisiert ${t}, ${nErr} Quelle(n) nicht erreichbar`);
+  else if (nErr) { const N = {power: 'Erzeugung', pv: 'PV', price: 'Preis', flow: 'Grenzflüsse', fx: 'Wechselkurs', tarife: 'Tarife'}; setStatus('err', `Aktualisiert ${t} · nicht erreichbar: ` + Object.entries(S.errors).map(([k, m]) => `${N[k] || k} (${m === 'HTTP 429' ? 'zu viele Anfragen, kommt beim nächsten Laden' : m})`).join(', ')); }
   else setStatus('', `Aktualisiert ${t} · Kurs EUR/CHF ${nf(S.fx, 4)} (${S.fxSrc})`);
 }
 
@@ -335,6 +340,12 @@ function lastPower() {
   const p = (S.power || []).filter((r) => r.load != null && r.nuclear != null);
   return p[p.length - 1];
 }
+/* Verbrauch minus (gemeldete Erzeugung + PV + Netto-Import): Erzeugung ohne Echtzeitmeldung */
+function balance(r, pv) {
+  const prod = TECH.reduce((a, [k]) => a + (r[k] || 0), 0) + (pv || 0);
+  const imp = r.cross_border_electricity_trading || 0;
+  return {prod, imp, gap: Math.max(0, (r.load || 0) - prod - imp)};
+}
 function corr(xs, ys) {
   const n = xs.length; if (n < 3) return null;
   const mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n;
@@ -344,15 +355,15 @@ function corr(xs, ys) {
 
 /* ---------- Darstellung ---------- */
 function renderAll() {
+  if (window.Chart) { Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--grid'); }
   [renderTiles, renderMix, renderDonut, renderPv, renderFlows, renderPrice, renderImpact, renderRueck, renderRef].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
 }
 
 function renderTiles() {
   const l = lastPower(), pvH = pvHourly();
   if (l) {
-    const pv = pvH.get(l.t) || 0;
-    const prod = TECH.reduce((a, [k]) => a + (l[k] || 0), 0) + pv;
-    const imp = l.cross_border_electricity_trading || 0;
+    const {prod, imp, gap} = balance(l, pvH.get(l.t));
+    $('k-prod-s').textContent = 'gemeldet · nicht erfasst ' + nf(gap / 1000, 2) + ' GW';
     $('k-last').textContent = nf(l.load / 1000, 2);
     $('k-last-s').textContent = 'Stunde ab ' + hhmm(l.t);
     $('k-prod').textContent = nf(prod / 1000, 2);
@@ -388,19 +399,20 @@ function renderMix() {
   const ds = TECH.map(([k, n, c]) => ({label: n, data: P.map((r) => (r[k] || 0) / 1000), backgroundColor: c, borderColor: c, borderWidth: 0, fill: true, pointRadius: 0, stack: 's', order: 2}));
   ds.push({label: 'PV (Hochrechnung)', data: P.map((r) => (pvH.get(r.t) || 0) / 1000), backgroundColor: COL.pv, borderColor: COL.pv, borderWidth: 0, fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({label: 'Netto-Import', data: P.map((r) => Math.max(0, r.cross_border_electricity_trading || 0) / 1000), backgroundColor: 'rgba(213,43,30,.35)', borderColor: COL.import, borderWidth: 0, fill: true, pointRadius: 0, stack: 's', order: 2});
+  ds.push({label: 'Nicht erfasst (Differenz)', data: P.map((r) => balance(r, pvH.get(r.t)).gap / 1000), backgroundColor: 'rgba(160,170,190,.28)', borderColor: 'rgba(160,170,190,.8)', borderWidth: 1, borderDash: [3, 3], fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({type: 'line', label: 'Verbrauch', data: P.map((r) => r.load != null ? r.load / 1000 : null), borderColor: css('--ink'), borderWidth: 2.2, pointRadius: 0, fill: false, order: 1});
   chart('c-mix', {type: 'line', data: {labels, datasets: ds}, options: baseOpts({
     scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 18}}, y: {stacked: true, beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}},
     plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}}
   })});
   /* Befund in den Titel */
-  const l = lastPower(); if (l) { const prod = TECH.reduce((a, [k]) => a + (l[k] || 0), 0) + (pvH.get(l.t) || 0); $('mix-h').textContent = `Erzeugung deckt ${nf(prod / l.load * 100, 0)} % des Verbrauchs`; }
+  const l = lastPower(); if (l) { const b = balance(l, pvH.get(l.t)); $('mix-h').textContent = `Gemeldete Kraftwerke ${nf(b.prod / l.load * 100, 0)} %, Import ${nf(Math.max(0, b.imp) / l.load * 100, 0)} %, nicht erfasst ${nf(b.gap / l.load * 100, 0)} %`; }
 }
 
 function renderDonut() {
   const l = lastPower(); if (!l) return failChart('c-donut', 'Keine Daten.');
-  const pv = pvHourly().get(l.t) || 0;
-  const parts = TECH.map(([k, n, c]) => [n, l[k] || 0, c]).concat([['PV', pv, COL.pv], ['Netto-Import', Math.max(0, l.cross_border_electricity_trading || 0), COL.import]]).filter((p) => p[1] > 1);
+  const pv = pvHourly().get(l.t) || 0, b = balance(l, pv);
+  const parts = TECH.map(([k, n, c]) => [n, l[k] || 0, c]).concat([['PV', pv, COL.pv], ['Netto-Import', Math.max(0, b.imp), COL.import], ['Nicht erfasst', b.gap, 'rgba(160,170,190,.45)']]).filter((p) => p[1] > 1);
   chart('c-donut', {type: 'doughnut', data: {labels: parts.map((p) => p[0]), datasets: [{data: parts.map((p) => p[1] / 1000), backgroundColor: parts.map((p) => p[2]), borderColor: css('--panel'), borderWidth: 2}]},
     options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '58%', plugins: {legend: {position: 'right', labels: {color: css('--muted'), boxWidth: 10, font: {size: 12}}},
       tooltip: {callbacks: {label: (c) => { const tot = c.dataset.data.reduce((a, b) => a + b, 0); return `${c.label}: ${nf(c.parsed, 2)} GW (${nf(c.parsed / tot * 100, 0)} %)`; }}}}}});
@@ -503,9 +515,9 @@ function renderRef() {
 }
 
 /* ---------- Netzfrequenz live ---------- */
-let freqBusy = false;
+let freqBusy = false, freqPause = 0;
 async function loadFreq() {
-  if (freqBusy || document.hidden) return; freqBusy = true;
+  if (freqBusy || document.hidden || Date.now() < freqPause) return; freqBusy = true;
   try {
     const end = new Date(), start = new Date(end - 15 * 60e3);
     const j = await getJSON(`${API}frequency?region=DE-Freiburg&start=${start.toISOString().slice(0, 19)}Z&end=${end.toISOString().slice(0, 19)}Z`, 1);
@@ -514,7 +526,9 @@ async function loadFreq() {
     if (!F.length) throw new Error('keine Werte');
     renderFreq(F);
   } catch (e) {
-    $('hzdev').textContent = 'nicht erreichbar (' + e.message + ')';
+    if (e.message === 'HTTP 429') freqPause = Date.now() + 3 * 60e3;
+    $('hzdev').textContent = e.message === 'HTTP 429' ? 'Quelle ausgelastet, nächster Versuch in 3 Min.' + ($('hz').textContent !== '–' ? ' (letzter Wert)' : '') : 'nicht erreichbar (' + e.message + ')';
+    $('hzdev').style.color = '#94a0b4';
     if (!charts['c-freq']) failChart('c-freq', 'Frequenzdaten nicht verfügbar.');
   } finally { freqBusy = false; }
 }
@@ -545,7 +559,7 @@ else {
   $('reload').addEventListener('click', refresh);
   loadConfig().then(refresh);
   setInterval(() => { if (!document.hidden && Date.now() - last > 5 * 60e3) refresh(); }, 30e3);
-  setInterval(loadFreq, 30e3);
+  setInterval(loadFreq, 60e3);
   /* Beim Zurückkehren in die App sofort neu laden, wenn die Daten älter als 1 Minute sind */
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 60e3) refresh(); else if (!document.hidden) loadFreq(); });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
