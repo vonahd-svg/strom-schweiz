@@ -1,5 +1,5 @@
 {
- "stand": "13.12.2026 – Tarifblätter 2026/2027, BFE Referenz-Marktpreis bis Q3 2026",
+ "stand": "18.12.2026 – Tarifblätter 2026/2027, BFE Referenz-Marktpreis bis Q3 2026",
  "einheit": "Rp./kWh exkl. MWST, Anlagen unter 30 kW; Referenz-Marktpreis in CHF/MWh",
  "tarife": [
   {
@@ -12,8 +12,9 @@
     0.5
    ],
    "min": 6,
-   "energie": "Day-Ahead-Spot zum Einspeisezeitpunkt",
-   "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf"
+   "energie": "Day-Ahead-Spot; HKN nur bis Energie + HKN 10.96 Rp. (mit Eigenverbrauch, < 100 kW)",
+   "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf",
+   "cap": 10.96
   },
   {
    "werk": "AEW Spotmarktpreis",
