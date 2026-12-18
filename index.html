@@ -197,13 +197,13 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 {
-let API = 'https://api.energy-charts.info/v2/';
-let FX = 'https://api.frankfurter.app/latest?from=EUR&to=CHF';
-let PROXY = '';
+let PROXY = 'https://strom-proxy.vonahd-6c7.workers.dev';
+let API = PROXY + '/ec/v2/';
+let FX = PROXY + '/fx/latest?from=EUR&to=CHF';
 /* Proxy-Adresse aus config.json (nötig, weil die Datenquellen Browser-Abfragen von fremden Seiten blockieren) */
 async function loadConfig() {
   try {
-    const r = await fetch('config.json', {cache: 'no-store'}); if (!r.ok) return;
+    const r = await fetch('config.json?v=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
     const j = await r.json();
     if (j.proxy && /^https:\/\//.test(j.proxy)) { PROXY = j.proxy.replace(/\/+$/, ''); API = PROXY + '/ec/v2/'; FX = PROXY + '/fx/latest?from=EUR&to=CHF'; }
   } catch (e) { /* ohne config.json direkt abfragen */ }
