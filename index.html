@@ -177,6 +177,15 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
     </div>
   </section>
 
+  <section class="card" id="vergleich">
+    <h2 id="vgl-h">Rücklieferung gegen Bezug</h2>
+    <p class="note" id="vgl-n">Was eine eingespeiste kWh bringt, verglichen mit dem, was eine bezogene kWh kostet. Bezug: Haushalt H4 (4500 kWh/Jahr) inkl. Netz, Abgaben und Messung. Alles exkl. MWST.</p>
+    <div class="chart"><canvas id="c-vgl" role="img" aria-label="Rückliefer- und Bezugstarif je Werk"></canvas></div>
+    <div class="scroll" style="margin-top:12px">
+      <table><thead><tr><th>Werk</th><th style="text-align:right">Rücklieferung</th><th style="text-align:right">Bezug H4</th><th style="text-align:right">Eigenverbrauch spart</th><th style="text-align:right">Verhältnis</th><th>Quelle Bezug</th></tr></thead><tbody id="t-vgl"></tbody></table>
+    </div>
+  </section>
+
   <section class="card">
     <h2>Referenz-Marktpreis PV (BFE)</h2>
     <p class="note">Quartalswert des Bundesamts für Energie. Er ist die Basis vieler Rückliefertarife. Gesetzliches Minimum für Anlagen unter 30 kW: 6.0 Rp./kWh (gestrichelt).</p>
@@ -231,13 +240,13 @@ const TECH = [
 
 /* Rückliefertarife (Rp./kWh, < 30 kW, exkl. MWST). hkn: [Q1/Q4, Q2/Q3] */
 let TARIFE = [
-  {werk: 'EKZ', jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [3.0, 0.5], min: 6.0, energie: 'Day-Ahead-Spot zum Einspeisezeitpunkt', url: 'https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf'},
-  {werk: 'AEW Spotmarktpreis', jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [0, 0], min: 6.0, energie: 'Day-Ahead-Spot, Viertelstunde', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Spotmarktpreis_2027.pdf'},
-  {werk: 'AEW Fixpreis', jahr: 2027, modell: 'Fixpreis', basis: 'fix', fix: [8.20, 8.20], hkn: null, energie: '8.20 inkl. HKN (2–30 kW)', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Fixpreis_2027.pdf'},
-  {werk: 'Stadtwerk Winterthur', jahr: 2026, modell: 'Saisonaler Fixpreis', basis: 'fix', fix: [9.50, 8.00], hkn: [3.50, 2.00], energie: '9.50 Winter / 8.00 Sommer (mit Eigenverbrauch)', url: 'https://stadtwerk.winterthur.ch/dam/jcr:a3d44045-9f50-4f71-9cda-fdc2841ef0ec/Produktblatt%20Einspeiseverg%C3%BCtung%202026.pdf'},
-  {werk: 'ewz', jahr: 2027, modell: 'Fixpreis', basis: 'fix', fix: [12.91, 12.91], hkn: null, energie: '12.91 total (gemäss Medienbericht)', url: 'https://www.pv-magazine.de/2026/11/19/ewz-bietet-1291-rappen-pro-kilowattstunde-fuer-ueberschusseinspeisung-aus-photovoltaik-anlagen-ab-2027/'},
-  {werk: 'Repower', jahr: 2026, modell: 'Referenz-Marktpreis', basis: 'ref', hkn: [0.5, 0.2], min: 6.0, energie: 'BFE-Quartalspreis, min. 6.0', url: 'https://www.repower.com/new-media/i0fnpq4t/rueckliefertarife_2026.pdf'},
-  {werk: 'EW Dietlikon', jahr: 2027, modell: 'Referenz-Marktpreis', basis: 'ref', hkn: [0, 0], min: 6.0, energie: 'BFE-Quartalspreis, min. 6.0, ohne HKN', url: 'https://www.dietlikon.ch/public/upload/assets/5533/R%C3%BCcklieferungstarif%20Photovoltaik%3B%202027.pdf?fp=2'}
+  {werk: 'EKZ', bezug: 23.87, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/elektrizitaetswerke-des-kantons-zuerich-ekz/2027/h4/standard',  jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [3.0, 0.5], min: 6.0, cap: 10.96, energie: 'Day-Ahead-Spot; HKN nur bis Energie + HKN 10.96 Rp. (mit Eigenverbrauch, < 100 kW)', url: 'https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf'},
+  {werk: 'AEW Spotmarktpreis', bezug: 29.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard',  jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [0, 0], min: 6.0, energie: 'Day-Ahead-Spot, Viertelstunde', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Spotmarktpreis_2027.pdf'},
+  {werk: 'AEW Fixpreis', bezug: 29.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard',  jahr: 2027, modell: 'Fixpreis', basis: 'fix', fix: [8.20, 8.20], hkn: null, energie: '8.20 inkl. HKN (2–30 kW)', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Fixpreis_2027.pdf'},
+  {werk: 'Stadtwerk Winterthur', bezug: 28.09, bezugQ: 'ElCom H4', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/stadtwerk-winterthur/2027/h4/standard',  jahr: 2026, modell: 'Saisonaler Fixpreis', basis: 'fix', fix: [9.50, 8.00], hkn: [3.50, 2.00], energie: '9.50 Winter / 8.00 Sommer (mit Eigenverbrauch)', url: 'https://stadtwerk.winterthur.ch/dam/jcr:a3d44045-9f50-4f71-9cda-fdc2841ef0ec/Produktblatt%20Einspeiseverg%C3%BCtung%202026.pdf'},
+  {werk: 'ewz', bezug: 23.80, bezugQ: 'Schätzung aus Tarifblatt ewz.natur: 60 % HT, 40 % NT, Messung CHF 91.20/Jahr', bezugUrl: 'https://www.ewz.ch/dam/ewz/meinewz/Dokumentencenter/2027/uebersicht-tarife-ewz-2027.pdf',  jahr: 2027, modell: 'Fixpreis', basis: 'fix', fix: [12.91, 12.91], hkn: null, energie: '12.91 total (gemäss Medienbericht)', url: 'https://www.pv-magazine.de/2026/11/19/ewz-bietet-1291-rappen-pro-kilowattstunde-fuer-ueberschusseinspeisung-aus-photovoltaik-anlagen-ab-2027/'},
+  {werk: 'Repower', bezug: 30.19, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/repower-ag/2027/h4/standard',  jahr: 2027, modell: 'Referenz-Marktpreis', basis: 'ref', hkn: [0.5, 0.2], min: 6.0, energie: 'BFE-Quartalspreis, min. 6.0', url: 'https://www.repower.com/new-media/3r5jeicr/repower-tarifuebersicht-2027.pdf'},
+  {werk: 'EW Dietlikon', bezug: 23.06, bezugQ: 'Schätzung aus Tarifblatt Basic: 60 % HT, 40 % NT, Messung CHF 62.40/Jahr', bezugUrl: 'https://www.dietlikon.ch/public/upload/assets/5529/Tarif%20Basic%20-%20Haushalte%20Gewerbe%20unter%2050%20MWh%202027.pdf?fp=2',  jahr: 2027, modell: 'Referenz-Marktpreis', basis: 'ref', hkn: [0, 0], min: 6.0, energie: 'BFE-Quartalspreis, min. 6.0, ohne HKN', url: 'https://www.dietlikon.ch/public/upload/assets/5533/R%C3%BCcklieferungstarif%20Photovoltaik%3B%202027.pdf?fp=2'}
 ];
 /* BFE Referenz-Marktpreis PV, CHF/MWh */
 let REF = [['Q1 24', 61.97], ['Q2 24', 35.07], ['Q3 24', 33.42], ['Q4 24', 87.51], ['Q1 25', 103.80], ['Q2 25', 27.59], ['Q3 25', 57.31], ['Q4 25', 95.08], ['Q1 26', 102.66], ['Q2 26', 38.96], ['Q3 26', 85.40]];
@@ -270,11 +279,57 @@ const rows = (j) => (j && j.data || []).map((d) => ({t: new Date(d.timestamp).ge
 
 function setStatus(kind, text) { $('dot').className = 'dot ' + kind; $('status').textContent = text; }
 
+/* Zeitachsen-Grafiken: gleicher Zeitpunkt in allen Grafiken (cfg.times = Zeitstempel je Index) */
+const SYNC = new Set(['c-mix', 'c-pv', 'c-grenzt', 'c-preis', 'c-freq']);
+let syncT = null, syncing = false;
+function idxAt(times, t) {
+  if (!times || !times.length || t < times[0]) return -1;
+  let lo = 0, hi = times.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (times[m] <= t) lo = m; else hi = m - 1; }
+  const step = times.length > 1 ? (times[times.length - 1] - times[0]) / (times.length - 1) : 3600e3;
+  return t - times[lo] <= step * 1.01 ? lo : -1;
+}
+function syncAll(t, src) {
+  syncT = t; syncing = true;
+  for (const id of SYNC) {
+    const ch = charts[id]; if (!ch || ch === src) continue;
+    const i = t == null ? -1 : idxAt(ch.$times, t);
+    if (i < 0) { ch.setActiveElements([]); ch.tooltip.setActiveElements([], {x: 0, y: 0}); }
+    else {
+      const act = ch.data.datasets.map((d, di) => ({datasetIndex: di, index: i})).filter((a) => ch.isDatasetVisible(a.datasetIndex) && ch.data.datasets[a.datasetIndex].data[i] != null);
+      ch.setActiveElements(act); ch.tooltip.setActiveElements(act, {x: ch.scales.x.getPixelForValue(i), y: ch.chartArea.top + 10});
+    }
+    ch.update('none');
+  }
+  syncing = false;
+}
+const syncPlugin = {
+  id: 'zeitcursor',
+  afterEvent(ch, args) {
+    if (!SYNC.has(ch.canvas.id) || syncing) return;
+    const e = args.event;
+    if (e.type === 'mouseout') { syncAll(null, ch); ch.draw(); return; }
+    if (!['mousemove', 'touchstart', 'touchmove', 'click'].includes(e.type) || !ch.$times) return;
+    const a = ch.chartArea; if (e.x < a.left || e.x > a.right) return;
+    const i = Math.max(0, Math.min(ch.$times.length - 1, Math.round(ch.scales.x.getValueForPixel(e.x))));
+    syncAll(ch.$times[i], ch);
+  },
+  afterDatasetsDraw(ch) {
+    if (!SYNC.has(ch.canvas.id) || syncT == null) return;
+    const i = idxAt(ch.$times, syncT); if (i < 0) return;
+    const x = ch.scales.x.getPixelForValue(i), {top, bottom} = ch.chartArea, c = ch.ctx;
+    c.save(); c.strokeStyle = css('--ink'); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.restore();
+  }
+};
 function chart(id, cfg) {
   if (charts[id]) { charts[id].destroy(); }
+  for (const d of (cfg.data && cfg.data.datasets) || []) {
+    if ((d.type || cfg.type) === 'line') Object.assign(d, {pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBackgroundColor: '#ffffff', pointHoverBorderColor: '#0b1220', pointHitRadius: 6}, d.pointHover || {});
+  }
   const el = $(id); if (!el) return;
   el.parentElement.querySelectorAll('.err').forEach((e) => e.remove());
   charts[id] = new Chart(el, cfg);
+  if (cfg.times) charts[id].$times = cfg.times;
 }
 function failChart(id, msg) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
@@ -356,7 +411,7 @@ function corr(xs, ys) {
 /* ---------- Darstellung ---------- */
 function renderAll() {
   if (window.Chart) { Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--grid'); }
-  [renderTiles, renderMix, renderDonut, renderPv, renderFlows, renderPrice, renderImpact, renderRueck, renderRef].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+  [renderTiles, renderMix, renderDonut, renderPv, renderFlows, renderPrice, renderImpact, renderRueck, renderVgl, renderRef].forEach((f) => { try { f(); } catch (e) { console.error(e); } });
 }
 
 function renderTiles() {
@@ -401,7 +456,7 @@ function renderMix() {
   ds.push({label: 'Netto-Import', data: P.map((r) => Math.max(0, r.cross_border_electricity_trading || 0) / 1000), backgroundColor: 'rgba(213,43,30,.35)', borderColor: COL.import, borderWidth: 0, fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({label: 'Nicht erfasst (Differenz)', data: P.map((r) => balance(r, pvH.get(r.t)).gap / 1000), backgroundColor: 'rgba(160,170,190,.28)', borderColor: 'rgba(160,170,190,.8)', borderWidth: 1, borderDash: [3, 3], fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({type: 'line', label: 'Verbrauch', data: P.map((r) => r.load != null ? r.load / 1000 : null), borderColor: css('--ink'), borderWidth: 2.2, pointRadius: 0, fill: false, order: 1});
-  chart('c-mix', {type: 'line', data: {labels, datasets: ds}, options: baseOpts({
+  chart('c-mix', {type: 'line', times: P.map((r) => r.t), data: {labels, datasets: ds}, options: baseOpts({
     scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 18}}, y: {stacked: true, beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}},
     plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}}
   })});
@@ -423,7 +478,7 @@ function renderPv() {
   const R = (S.pv || []).filter((r) => r.solar_solarlog != null);
   if (!R.length) return failChart('c-pv', 'PV-Hochrechnung nicht verfügbar' + (S.errors.pv ? ' (' + S.errors.pv + ')' : '') + '.');
   const v = R.map((r) => (r.solar_solarlog || 0) + (r.solar_additional_extrapolation || 0));
-  chart('c-pv', {type: 'line', data: {labels: R.map((r) => hhmm(r.t)), datasets: [{label: 'PV Schweiz', data: v, borderColor: '#d89c00', backgroundColor: 'rgba(242,183,5,.35)', fill: true, pointRadius: 0, borderWidth: 1.5}]},
+  chart('c-pv', {type: 'line', times: R.map((r) => r.t), data: {labels: R.map((r) => hhmm(r.t)), datasets: [{label: 'PV Schweiz', data: v, borderColor: '#d89c00', backgroundColor: 'rgba(242,183,5,.35)', fill: true, pointRadius: 0, borderWidth: 1.5}]},
     options: baseOpts({plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => nf(c.parsed.y, 0) + ' MW'}}}, scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 20}}, y: {beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (x) => x + ' MW'}}}})});
   $('pv-max').textContent = nf(Math.max(...v), 0);
   $('pv-e').textContent = nf(v.reduce((a, b) => a + b, 0) * 5 / 60 / 1000, 2);
@@ -439,7 +494,7 @@ function renderFlows() {
     options: baseOpts({indexAxis: 'y', interaction: {mode: 'nearest', intersect: true}, plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => (c.parsed.x >= 0 ? 'Import ' : 'Export ') + nf(Math.abs(c.parsed.x), 2) + ' GW'}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}, y: {grid: {display: false}, ticks: {color: css('--ink'), font: {size: 13}}}}})});
   $('grenz-n').textContent = 'Physikalische Flüsse, Viertelstunde ab ' + hhmm(l.t) + '. Rot = Import in die Schweiz, blau = Export. Summe: ' + (l.sum >= 0 ? 'Import ' : 'Export ') + nf(Math.abs(l.sum), 2) + ' GW.';
-  chart('c-grenzt', {type: 'line', data: {labels: F.map((r) => hhmm(r.t)), datasets: LAND.map(([k, n, c]) => ({label: n, data: F.map((r) => r[k]), borderColor: k === 'germany' ? inkGer : c, backgroundColor: k === 'germany' ? inkGer : c, pointRadius: 0, borderWidth: 2}))},
+  chart('c-grenzt', {type: 'line', times: F.map((r) => r.t), data: {labels: F.map((r) => hhmm(r.t)), datasets: LAND.map(([k, n, c]) => ({label: n, data: F.map((r) => r[k]), borderColor: k === 'germany' ? inkGer : c, backgroundColor: k === 'germany' ? inkGer : c, pointRadius: 0, borderWidth: 2}))},
     options: baseOpts({plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 20}}, y: {grid: {color: (c) => c.tick.value === 0 ? css('--muted') : css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}}})});
 }
@@ -453,7 +508,7 @@ function renderPrice() {
   const iNow = P.findLastIndex ? P.findLastIndex((r) => r.t <= now) : -1;
   const nowLine = {id: 'now', afterDatasetsDraw(ch) { if (iNow < 0) return; const x = ch.scales.x.getPixelForValue(iNow), {top, bottom} = ch.chartArea, c = ch.ctx;
     c.save(); c.strokeStyle = css('--ink'); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke(); c.setLineDash([]); c.fillStyle = css('--ink'); c.font = '600 12px Inter'; c.textAlign = 'right'; c.fillText('jetzt', x - 4, top + 12); c.restore(); }};
-  chart('c-preis', {type: 'line', data: {labels, datasets: [{label: 'Rp./kWh', data: vals, stepped: 'before', borderWidth: 1.6, pointRadius: 0, fill: true,
+  chart('c-preis', {type: 'line', times: P.map((r) => r.t), data: {labels, datasets: [{label: 'Rp./kWh', data: vals, stepped: 'before', borderWidth: 1.6, pointRadius: 0, fill: true,
       segment: {borderColor: (c) => ymd(new Date(P[c.p1DataIndex].t)) === tm ? '#2f7fd8' : COL.import, backgroundColor: (c) => ymd(new Date(P[c.p1DataIndex].t)) === tm ? 'rgba(47,127,216,.12)' : 'rgba(213,43,30,.10)'}, borderColor: COL.import, backgroundColor: 'rgba(213,43,30,.10)'}]},
     plugins: [nowLine], options: baseOpts({plugins: {legend: {display: false}, tooltip: {callbacks: {title: (it) => new Date(P[it[0].dataIndex].t).toLocaleString('de-CH', {timeZone: TZ, weekday: 'short', hour: '2-digit', minute: '2-digit'}), label: (c) => `${nf(c.parsed.y, 2)} Rp./kWh · ${nf(P[c.dataIndex].day_ahead_price, 1)} €/MWh`}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 22}}, y: {grid: {color: (c) => c.tick.value === 0 ? css('--muted') : css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' Rp.'}}}})});
@@ -484,7 +539,13 @@ function renderImpact() {
 function tarifJetzt(t) {
   const q = winter() ? 0 : 1, pn = priceNow();
   if (t.basis === 'fix') return {v: t.fix[q] + (t.hkn ? t.hkn[q] : 0), live: false};
-  if (t.basis === 'spot') return {v: pn && S.fx ? toRp(pn.day_ahead_price) + t.hkn[q] : null, live: true};
+  if (t.basis === 'spot') {
+    if (!pn || !S.fx) return {v: null, live: true};
+    const e = toRp(pn.day_ahead_price);
+    /* HKN entfällt bei negativen Preisen und wird gekürzt, soweit Energie + HKN die Anrechenbarkeitsgrenze übersteigt */
+    const h = e < 0 ? 0 : t.cap ? Math.max(0, Math.min(t.hkn[q], t.cap - e)) : t.hkn[q];
+    return {v: e + h, live: true, hknJetzt: h};
+  }
   return {v: Math.max(t.min, REF_LAST[1] / 10) + t.hkn[q], live: false};
 }
 function renderRueck() {
@@ -499,7 +560,7 @@ function renderRueck() {
     const tr = document.createElement('tr');
     const a = document.createElement('a'); a.href = d.url; a.textContent = d.werk; a.target = '_blank'; a.rel = 'noopener';
     const td0 = document.createElement('td'); td0.append(a); tr.append(td0);
-    for (const txt of [d.jahr, d.modell, d.energie, d.hkn ? (winter() ? d.hkn[0] : d.hkn[1]).toFixed(2) : 'inkl.']) { const td = document.createElement('td'); td.textContent = txt; tr.append(td); }
+    for (const txt of [d.jahr, d.modell, d.energie, d.hknJetzt != null ? d.hknJetzt.toFixed(2) : d.hkn ? (winter() ? d.hkn[0] : d.hkn[1]).toFixed(2) : 'inkl.']) { const td = document.createElement('td'); td.textContent = txt; tr.append(td); }
     const tdv = document.createElement('td'); tdv.className = 'num'; tdv.textContent = d.v == null ? '–' : nf(d.v, 2) + ' ';
     if (d.live) { const s = document.createElement('span'); s.className = 'pill live'; s.textContent = 'live'; tdv.append(s); }
     tr.append(tdv); tb.append(tr);
@@ -507,6 +568,32 @@ function renderRueck() {
   const top = data[0];
   $('rueck-h').textContent = top && top.v != null ? `Jetzt zahlt ${top.werk} am meisten: ${nf(top.v, 2)} Rp./kWh` : 'Rückliefertarife für PV im Vergleich';
   $('rueck-n').textContent = `Kleinanlagen unter 30 kW, exkl. MWST, inkl. Herkunftsnachweis (HKN) wo bezahlt, ${winter() ? 'Winterquartal' : 'Sommerquartal'}. Rot = Spot-Tarif, Wert der aktuellen Viertelstunde. Blau = BFE-Referenz-Marktpreis (letzter publizierter Wert ${REF_LAST[0]}: ${nf(REF_LAST[1] / 10, 2)} Rp.). Violett = Fixpreis. Gestrichelt: gesetzliches Minimum 6 Rp./kWh, es wird über das Quartal ausgeglichen. Tarifstand: ${TARIF_STAND}.`;
+}
+function renderVgl() {
+  const data = TARIFE.filter((t) => t.bezug).map((t) => ({...t, ...tarifJetzt(t)})).filter((d) => d.v != null).sort((a, b) => (b.bezug - b.v) - (a.bezug - a.v));
+  if (!data.length) return failChart('c-vgl', 'Keine Bezugstarife hinterlegt.');
+  chart('c-vgl', {type: 'bar', data: {labels: data.map((d) => d.werk), datasets: [
+      {label: 'Rücklieferung jetzt', data: data.map((d) => d.v), backgroundColor: '#f2b705', borderRadius: 3, barPercentage: .9, categoryPercentage: .7},
+      {label: 'Bezug Haushalt H4', data: data.map((d) => d.bezug), backgroundColor: '#2f7fd8', borderRadius: 3, barPercentage: .9, categoryPercentage: .7}]},
+    options: baseOpts({indexAxis: 'y', interaction: {mode: 'index', intersect: false, axis: 'y'},
+      plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.x, 2)} Rp./kWh`, afterBody: (it) => { const d = data[it[0].dataIndex]; return [`Eigenverbrauch spart ${nf(d.bezug - d.v, 2)} Rp./kWh`, `Bezug ist ${nf(d.bezug / d.v, 1)}× teurer`]; }}}},
+      scales: {x: {beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' Rp.'}}, y: {grid: {display: false}, ticks: {color: css('--ink'), font: {size: 13}}}}})});
+  const tb = $('t-vgl'); tb.replaceChildren();
+  for (const d of data) {
+    const tr = document.createElement('tr');
+    const td0 = document.createElement('td'); td0.textContent = d.werk; tr.append(td0);
+    for (const [v, live] of [[nf(d.v, 2), d.live], [nf(d.bezug, 2)], [nf(d.bezug - d.v, 2)], [nf(d.bezug / d.v, 1) + '×']]) {
+      const td = document.createElement('td'); td.className = 'num'; td.textContent = v + (live ? ' ' : '');
+      if (live) { const s2 = document.createElement('span'); s2.className = 'pill live'; s2.textContent = 'live'; td.append(s2); }
+      tr.append(td);
+    }
+    const tq = document.createElement('td'); const a = document.createElement('a'); a.href = d.bezugUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = d.bezugQ; tq.append(a); tr.append(tq);
+    tb.append(tr);
+  }
+  const avg = data.reduce((a, d) => a + (d.bezug - d.v), 0) / data.length;
+  const mn = data.reduce((a, d) => d.bezug - d.v < a.bezug - a.v ? d : a);
+  $('vgl-h').textContent = avg > 0 ? `Eigenverbrauch spart im Schnitt ${nf(avg, 1)} Rp. pro kWh gegenüber Einspeisen` : `Einspeisen bringt gerade mehr als Bezug kostet`;
+  $('vgl-n').textContent = `Was eine eingespeiste kWh bringt (gelb), verglichen mit dem, was eine bezogene kWh kostet (blau). Bezug: Haushalt H4 (4500 kWh/Jahr) inkl. Netz, Abgaben und Messung, Tarife 2027. Alles exkl. MWST. Am kleinsten ist der Unterschied jetzt bei ${mn.werk}. Spot-Tarife ändern sich jede Viertelstunde.`;
 }
 function renderRef() {
   chart('c-ref', {type: 'bar', data: {labels: REF.map((r) => r[0]), datasets: [{data: REF.map((r) => r[1] / 10), backgroundColor: REF.map((r) => r[1] / 10 < 6 ? 'rgba(47,127,216,.45)' : '#2f7fd8'), borderRadius: 3}]},
@@ -543,9 +630,9 @@ function renderFreq(F) {
   const labels = F.map((x) => new Date(x.t).toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit'}));
   const lo = Math.min(49.95, mn - .005), hi = Math.max(50.05, mx + .005);
   if (charts['c-freq'] && charts['c-freq'].config.type === 'line') {
-    const ch = charts['c-freq']; ch.data.labels = labels; ch.data.datasets[0].data = fs; ch.options.scales.y.min = lo; ch.options.scales.y.max = hi; ch.update('none'); return;
+    const ch = charts['c-freq']; ch.$times = F.map((x) => x.t); ch.data.labels = labels; ch.data.datasets[0].data = fs; ch.options.scales.y.min = lo; ch.options.scales.y.max = hi; ch.update('none'); return;
   }
-  chart('c-freq', {type: 'line', data: {labels, datasets: [{label: 'Hz', data: fs, borderColor: '#2f7fd8', borderWidth: 1.2, pointRadius: 0, fill: {target: {value: 50}, above: 'rgba(47,127,216,.15)', below: 'rgba(213,43,30,.15)'}}]},
+  chart('c-freq', {type: 'line', times: F.map((x) => x.t), data: {labels, datasets: [{label: 'Hz', data: fs, borderColor: '#2f7fd8', borderWidth: 1.2, pointRadius: 0, fill: {target: {value: 50}, above: 'rgba(47,127,216,.15)', below: 'rgba(213,43,30,.15)'}}]},
     options: baseOpts({plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => c.parsed.y.toFixed(3) + ' Hz (' + ((c.parsed.y - 50) * 1000 >= 0 ? '+' : '') + nf((c.parsed.y - 50) * 1000, 0) + ' mHz)'}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 30}}, y: {min: lo, max: hi, grid: {color: (c) => Math.abs(c.tick.value - 50) < 1e-6 ? css('--muted') : css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v.toFixed(2)}}}})});
 }
@@ -554,6 +641,8 @@ function renderFreq(F) {
 if (!window.Chart) { setStatus('err', 'Grafikbibliothek konnte nicht geladen werden. Bitte Internet prüfen.'); }
 else {
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.register(syncPlugin);
+  Object.assign(Chart.defaults.plugins.tooltip, {backgroundColor: 'rgba(255,255,255,.97)', titleColor: '#0b1220', bodyColor: '#0b1220', footerColor: '#0b1220', borderColor: '#0b1220', borderWidth: 1, padding: 10, boxPadding: 4, usePointStyle: true});
   let last = 0;
   const refresh = () => { last = Date.now(); loadAll(); loadFreq(); };
   $('reload').addEventListener('click', refresh);

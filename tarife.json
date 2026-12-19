@@ -1,9 +1,12 @@
 {
- "stand": "18.12.2026 – Tarifblätter 2026/2027, BFE Referenz-Marktpreis bis Q3 2026",
- "einheit": "Rp./kWh exkl. MWST, Anlagen unter 30 kW; Referenz-Marktpreis in CHF/MWh",
+ "stand": "19.12.2026 – Rücklieferung: Tarifblätter 2027 (Winterthur 2026). Bezug: ElCom H4 2027 bzw. Schätzung aus Tarifblatt. BFE Referenz-Marktpreis bis Q3 2026",
+ "einheit": "Rp./kWh exkl. MWST",
  "tarife": [
   {
    "werk": "EKZ",
+   "bezug": 23.87,
+   "bezugQ": "ElCom H4, Median der Gemeinden",
+   "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/elektrizitaetswerke-des-kantons-zuerich-ekz/2027/h4/standard",
    "jahr": 2027,
    "modell": "Spot dynamisch",
    "basis": "spot",
@@ -12,12 +15,15 @@
     0.5
    ],
    "min": 6,
+   "cap": 10.96,
    "energie": "Day-Ahead-Spot; HKN nur bis Energie + HKN 10.96 Rp. (mit Eigenverbrauch, < 100 kW)",
-   "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf",
-   "cap": 10.96
+   "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf"
   },
   {
    "werk": "AEW Spotmarktpreis",
+   "bezug": 29.86,
+   "bezugQ": "ElCom H4, Median der Gemeinden",
+   "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard",
    "jahr": 2027,
    "modell": "Spot dynamisch",
    "basis": "spot",
@@ -31,6 +37,9 @@
   },
   {
    "werk": "AEW Fixpreis",
+   "bezug": 29.86,
+   "bezugQ": "ElCom H4, Median der Gemeinden",
+   "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard",
    "jahr": 2027,
    "modell": "Fixpreis",
    "basis": "fix",
@@ -44,6 +53,9 @@
   },
   {
    "werk": "Stadtwerk Winterthur",
+   "bezug": 28.09,
+   "bezugQ": "ElCom H4",
+   "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/stadtwerk-winterthur/2027/h4/standard",
    "jahr": 2026,
    "modell": "Saisonaler Fixpreis",
    "basis": "fix",
@@ -60,6 +72,9 @@
   },
   {
    "werk": "ewz",
+   "bezug": 23.8,
+   "bezugQ": "Schätzung aus Tarifblatt ewz.natur: 60 % HT, 40 % NT, Messung CHF 91.20/Jahr",
+   "bezugUrl": "https://www.ewz.ch/dam/ewz/meinewz/Dokumentencenter/2027/uebersicht-tarife-ewz-2027.pdf",
    "jahr": 2027,
    "modell": "Fixpreis",
    "basis": "fix",
@@ -73,7 +88,10 @@
   },
   {
    "werk": "Repower",
-   "jahr": 2026,
+   "bezug": 30.19,
+   "bezugQ": "ElCom H4, Median der Gemeinden",
+   "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/repower-ag/2027/h4/standard",
+   "jahr": 2027,
    "modell": "Referenz-Marktpreis",
    "basis": "ref",
    "hkn": [
@@ -82,10 +100,13 @@
    ],
    "min": 6,
    "energie": "BFE-Quartalspreis, min. 6.0",
-   "url": "https://www.repower.com/new-media/i0fnpq4t/rueckliefertarife_2026.pdf"
+   "url": "https://www.repower.com/new-media/3r5jeicr/repower-tarifuebersicht-2027.pdf"
   },
   {
    "werk": "EW Dietlikon",
+   "bezug": 23.06,
+   "bezugQ": "Schätzung aus Tarifblatt Basic: 60 % HT, 40 % NT, Messung CHF 62.40/Jahr",
+   "bezugUrl": "https://www.dietlikon.ch/public/upload/assets/5529/Tarif%20Basic%20-%20Haushalte%20Gewerbe%20unter%2050%20MWh%202027.pdf?fp=2",
    "jahr": 2027,
    "modell": "Referenz-Marktpreis",
    "basis": "ref",
