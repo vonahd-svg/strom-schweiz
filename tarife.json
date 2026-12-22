@@ -1,10 +1,11 @@
 {
- "stand": "19.12.2026 – Rücklieferung: Tarifblätter 2027 (Winterthur 2026). Bezug: ElCom H4 2027 bzw. Schätzung aus Tarifblatt. BFE Referenz-Marktpreis bis Q3 2026",
+ "stand": "21.12.2026 – Rücklieferung: Tarifblätter 2027 (Winterthur 2026). Bezug: ElCom H4 2027 bzw. Schätzung aus Tarifblatt. BFE Referenz-Marktpreis bis Q3 2026",
  "einheit": "Rp./kWh exkl. MWST",
  "tarife": [
   {
    "werk": "EKZ",
    "bezug": 23.87,
+   "bezugEnergie": 11.86,
    "bezugQ": "ElCom H4, Median der Gemeinden",
    "bezugUrl": "https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/elektrizitaetswerke-des-kantons-zuerich-ekz/2027/h4/standard",
    "jahr": 2027,
