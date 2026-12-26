@@ -408,10 +408,23 @@ async function loadAll() {
   const names = Object.keys(jobs), res = await Promise.allSettled(Object.values(jobs));
   S.errors = {};
   res.forEach((r, i) => { if (r.status === 'rejected') S.errors[names[i]] = r.reason && r.reason.message || 'Fehler'; });
+  /* Letzte gute Daten im Browser merken und bei Ausfall der Quelle anzeigen */
+  S.cached = {};
+  for (const k of ['power', 'pv', 'price', 'flow']) {
+    if (!S.errors[k] && S[k] && S[k].length) { try { localStorage.setItem('strom-' + k, JSON.stringify({at: Date.now(), d: S[k]})); } catch (e) {} }
+    else if (S.errors[k]) {
+      let c = null; try { c = JSON.parse(localStorage.getItem('strom-' + k) || 'null'); } catch (e) {}
+      if ((!S[k] || !S[k].length) && c && c.d && Date.now() - c.at < 7 * 864e5) { S[k] = c.d; S.cached[k] = c.at; }
+      else if (S[k] && S[k].length) S.cached[k] = S.cached[k] || 0;
+    }
+  }
   renderAll();
   const nErr = Object.keys(S.errors).length;
   const t = new Date().toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
-  if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', PROXY ? `Keine Verbindung über den Proxy (${t}). Proxy-Adresse in config.json prüfen.` : `Datenquellen blockieren direkte Abfragen (${t}). Bitte Proxy-Adresse in config.json eintragen.`);
+  const cAt = Object.values(S.cached).filter((x) => x > 0);
+  if (nErr && cAt.length) setStatus('err', `Datenquelle Energy-Charts gerade nicht erreichbar (${Object.values(S.errors)[0]}). Angezeigt: letzte Daten vom ${new Date(Math.min(...cAt)).toLocaleString('de-CH', {timeZone: TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'})}.`);
+  else if (nErr && Object.values(S.errors).every((m) => /503|502|504/.test(m))) setStatus('err', `Datenquelle Energy-Charts gerade nicht erreichbar (${Object.values(S.errors)[0]}, ${t}). Das liegt nicht an der App, bitte später erneut versuchen.`);
+  else if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', PROXY ? `Keine Verbindung über den Proxy (${t}). Proxy-Adresse in config.json prüfen.` : `Datenquellen blockieren direkte Abfragen (${t}). Bitte Proxy-Adresse in config.json eintragen.`);
   else if (nErr) { const N = {power: 'Erzeugung', pv: 'PV', price: 'Preis', flow: 'Grenzflüsse', fx: 'Wechselkurs', tarife: 'Tarife'}; setStatus('err', `Aktualisiert ${t} · nicht erreichbar: ` + Object.entries(S.errors).map(([k, m]) => `${N[k] || k} (${m === 'HTTP 429' ? 'zu viele Anfragen, kommt beim nächsten Laden' : m})`).join(', ')); }
   else setStatus('', `Aktualisiert ${t} · Kurs EUR/CHF ${nf(S.fx, 4)} (${S.fxSrc})`);
 }
