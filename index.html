@@ -147,7 +147,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
     </section>
     <section class="card">
       <h2>Flüsse über den Tag</h2>
-      <p class="note">GW je Grenze, positiv ist Import.</p>
+      <p class="note">GW je Grenze, positiv ist Import. In der Legende: Saldo heute je Land in GWh.</p>
       <div class="chart xs"><canvas id="c-grenzt" role="img" aria-label="Stromflüsse je Grenze heute"></canvas></div>
     </section>
   </div>
@@ -394,16 +394,132 @@ async function loadFx() {
   try { const j = await getJSON(FX); S.fx = j.rates.CHF; S.fxSrc = 'EZB ' + j.date; }
   catch (e) { S.fx = 0.93; S.fxSrc = 'Ersatzkurs 0.93 (EZB nicht erreichbar)'; }
 }
+/* ---------- Ersatzquellen: SMARD (Preis) und ENTSO-E (Erzeugung, Last, Preis, Flüsse) ---------- */
+const EIC = {CH: '10YCH-SWISSGRIDZ', france: '10YFR-RTE------C', germany: '10Y1001A1001A82H', austria: '10YAT-APG------L', italy: '10YIT-GRTN-----B'};
+const PSR = {B14: 'nuclear', B11: 'hydro_run_of_river', B12: 'hydro_water_reservoir', B10: 'hydro_pumped_storage', B19: 'wind_onshore', B18: 'wind_onshore', B16: 'solar'};
+S.src = {};
+async function getText(url) {
+  const r = await fetch(url, {cache: 'no-store'});
+  const t = await r.text();
+  if (!r.ok) throw new Error('HTTP ' + r.status + (/TOKEN fehlt/.test(t) ? ', Schlüssel fehlt' : ''));
+  return t;
+}
+const entsoeTime = (d) => new Date(d).toISOString().replace(/[-:T]/g, '').slice(0, 12);
+function zurichMidnight(offsetDays) {
+  const d = ymd(new Date(Date.now() + offsetDays * 864e5));
+  for (const h of [-1, -2]) { const t = Date.parse(`${d}T00:00:00${h === -1 ? '+01:00' : '+02:00'}`); if (ymd(new Date(t)) === d && ymd(new Date(t - 1)) !== d) return t; }
+  return Date.parse(d + 'T00:00:00+01:00');
+}
+/* ENTSO-E-XML in Zeitreihen umwandeln: [{psr, inD, outD, pts: [{t, v}]}] */
+function parseEntsoe(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const q = (el, tag) => { const x = el.getElementsByTagNameNS('*', tag)[0]; return x ? x.textContent.trim() : null; };
+  if (doc.getElementsByTagNameNS('*', 'Acknowledgement_MarketDocument').length) throw new Error(q(doc, 'text') || 'keine Daten');
+  const out = [];
+  for (const ts of doc.getElementsByTagNameNS('*', 'TimeSeries')) {
+    const pts = [];
+    for (const per of ts.getElementsByTagNameNS('*', 'Period')) {
+      const start = Date.parse(q(per, 'start')), end = Date.parse(q(per, 'end')), res = q(per, 'resolution');
+      const step = {PT15M: 900e3, PT30M: 1800e3, PT60M: 3600e3}[res] || 3600e3;
+      const n = Math.round((end - start) / step), vals = new Array(n).fill(null);
+      for (const p of per.getElementsByTagNameNS('*', 'Point')) {
+        const pos = +q(p, 'position'), v = q(p, 'quantity') ?? q(p, 'price.amount');
+        if (pos >= 1 && pos <= n && v != null) vals[pos - 1] = +v;
+      }
+      let last = null; /* Kurventyp A03: fehlende Positionen wiederholen den letzten Wert */
+      vals.forEach((v, i) => { if (v == null) v = last; else last = v; if (v != null) pts.push({t: start + i * step, v}); });
+    }
+    out.push({psr: q(ts, 'psrType'), inD: q(ts, 'inBiddingZone_Domain.mRID') || q(ts, 'in_Domain.mRID'), outD: q(ts, 'outBiddingZone_Domain.mRID') || q(ts, 'out_Domain.mRID'), pts});
+  }
+  return out;
+}
+const entsoe = (params, start, end) => getText(`${PROXY}/entsoe?${params}&periodStart=${entsoeTime(start)}&periodEnd=${entsoeTime(end)}`).then(parseEntsoe);
+const hourMean = (pts) => { const m = new Map(); for (const p of pts) { const h = Math.floor(p.t / 3600e3) * 3600e3; if (!m.has(h)) m.set(h, [0, 0]); const a = m.get(h); a[0] += p.v; a[1]++; } return new Map([...m].map(([h, [s2, n]]) => [h, s2 / n])); };
+
+/* Preis über SMARD (Modul 259 = Schweiz, Viertelstunden, EUR/MWh) */
+async function smardPrice(start, end) {
+  const idx = await getJSON(`${PROXY}/smard/259/DE/index_quarterhour.json`);
+  const ts = (idx.timestamps || []).filter((t) => t <= end).slice(-2);
+  const parts = await Promise.all(ts.map((t) => getJSON(`${PROXY}/smard/259/DE/259_DE_quarterhour_${t}.json`)));
+  const r = parts.flatMap((j) => j.series || []).filter(([t, v]) => v != null && t >= start && t < end).map(([t, v]) => ({t, day_ahead_price: v}));
+  if (!r.length) throw new Error('SMARD ohne Werte');
+  return r;
+}
+async function entsoePrice(start, end) {
+  const ser = await entsoe(`documentType=A44&in_Domain=${EIC.CH}&out_Domain=${EIC.CH}`, start, end);
+  const m = new Map();
+  for (const s2 of ser) for (const p of s2.pts) { const step = s2.pts.length > 1 ? s2.pts[1].t - s2.pts[0].t : 3600e3; for (let k = 0; k < step; k += 900e3) m.set(p.t + k, p.v); }
+  const r = [...m].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({t, day_ahead_price: v}));
+  if (!r.length) throw new Error('ENTSO-E ohne Preise');
+  return r;
+}
+let flowJob = null;
+function entsoeFlowsRaw(start, end) {
+  if (flowJob) return flowJob;
+  const lands = ['france', 'germany', 'austria', 'italy'];
+  flowJob = Promise.all(lands.flatMap((l) => [
+    entsoe(`documentType=A11&in_Domain=${EIC.CH}&out_Domain=${EIC[l]}`, start, end).catch(() => []),
+    entsoe(`documentType=A11&in_Domain=${EIC[l]}&out_Domain=${EIC.CH}`, start, end).catch(() => [])
+  ])).then((res) => {
+    const m = new Map();
+    lands.forEach((l, i) => {
+      const imp = hourMean(res[2 * i].flatMap((x) => x.pts)), exp = hourMean(res[2 * i + 1].flatMap((x) => x.pts));
+      for (const h of new Set([...imp.keys(), ...exp.keys()])) { if (!m.has(h)) m.set(h, {t: h}); m.get(h)[l] = ((imp.get(h) || 0) - (exp.get(h) || 0)) / 1000; }
+    });
+    const rows2 = [...m.values()].sort((a, b) => a.t - b.t);
+    rows2.forEach((r) => { lands.forEach((l) => { if (r[l] == null) r[l] = 0; }); r.sum = lands.reduce((a, l) => a + r[l], 0); });
+    if (!rows2.length) throw new Error('ENTSO-E ohne Flüsse');
+    return rows2;
+  });
+  return flowJob;
+}
+async function entsoePower(start, end) {
+  const [gen, load, flows] = await Promise.all([
+    entsoe(`documentType=A75&processType=A16&in_Domain=${EIC.CH}`, start, end),
+    entsoe(`documentType=A65&processType=A16&outBiddingZone_Domain=${EIC.CH}`, start, end),
+    entsoeFlowsRaw(start, end).catch(() => [])
+  ]);
+  const m = new Map(), row = (h) => { if (!m.has(h)) m.set(h, {t: h, nuclear: 0, hydro_run_of_river: 0, hydro_water_reservoir: 0, hydro_pumped_storage: 0, others: 0, wind_onshore: 0, solar: 0}); return m.get(h); };
+  for (const s2 of gen) {
+    if (s2.outD && !s2.inD) continue; /* Verbrauch der Pumpspeicher */
+    const key = PSR[s2.psr] || 'others';
+    for (const [h, v] of hourMean(s2.pts)) row(h)[key] += v;
+  }
+  for (const s2 of load) for (const [h, v] of hourMean(s2.pts)) row(h).load = v;
+  const fl = new Map(flows.map((r) => [r.t, r.sum * 1000]));
+  const out = [...m.values()].filter((r) => r.load != null).sort((a, b) => a.t - b.t);
+  out.forEach((r) => { r.cross_border_electricity_trading = fl.has(r.t) ? fl.get(r.t) : null; });
+  if (!out.length) throw new Error('ENTSO-E ohne Erzeugung');
+  return out;
+}
+/* Probiert Quellen der Reihe nach, merkt sich die genutzte */
+async function firstOk(key, tries) {
+  const errs = [];
+  for (const [name, fn] of tries) {
+    try { const r = await fn(); S.src[key] = name; return r; } catch (e) { errs.push(name + ' ' + e.message); }
+  }
+  throw new Error(errs.join(' · '));
+}
+
 async function loadAll() {
   setStatus('load', 'Lade neuste Daten …');
   const now = new Date(), gestern = ymd(new Date(now - 864e5)), heute = ymd(now), morgen = ymd(new Date(+now + 864e5));
+  const t0 = zurichMidnight(-1), t1 = zurichMidnight(1), t2 = zurichMidnight(2);
+  flowJob = null;
   const jobs = {
     fx: loadFx(),
     tarife: loadTarife(),
-    power: getJSON(`${API}public_power?country=ch&start=${gestern}&end=${heute}`).then((j) => S.power = rows(j)),
-    pv: getJSON(`${API}public_power?country=ch&subtype=solarlog&start=${gestern}&end=${heute}`).then((j) => S.pv = rows(j)),
-    price: getJSON(`${API}price?bzn=CH&start=${gestern}&end=${morgen}`).then((j) => S.price = rows(j)),
-    flow: getJSON(`${API}cbpf?country=ch&start=${heute}&end=${heute}`).then((j) => S.flow = rows(j))
+    power: firstOk('power', [
+      ['Energy-Charts', () => getJSON(`${API}public_power?country=ch&start=${gestern}&end=${heute}`).then(rows)],
+      ['ENTSO-E', () => entsoePower(t0, t1)]]).then((r) => S.power = r),
+    pv: firstOk('pv', [['Energy-Charts', () => getJSON(`${API}public_power?country=ch&subtype=solarlog&start=${gestern}&end=${heute}`).then(rows)]]).then((r) => S.pv = r),
+    price: firstOk('price', [
+      ['Energy-Charts', () => getJSON(`${API}price?bzn=CH&start=${gestern}&end=${morgen}`).then(rows)],
+      ['SMARD', () => smardPrice(t0, t2)],
+      ['ENTSO-E', () => entsoePrice(t0, t2)]]).then((r) => S.price = r),
+    flow: firstOk('flow', [
+      ['Energy-Charts', () => getJSON(`${API}cbpf?country=ch&start=${heute}&end=${heute}`).then(rows)],
+      ['ENTSO-E', () => entsoeFlowsRaw(t0, t1).then((r) => r.filter((x) => x.t >= zurichMidnight(0)))]]).then((r) => S.flow = r)
   };
   const names = Object.keys(jobs), res = await Promise.allSettled(Object.values(jobs));
   S.errors = {};
@@ -423,10 +539,13 @@ async function loadAll() {
   const t = new Date().toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
   const cAt = Object.values(S.cached).filter((x) => x > 0);
   if (nErr && cAt.length) setStatus('err', `Datenquelle Energy-Charts gerade nicht erreichbar (${Object.values(S.errors)[0]}). Angezeigt: letzte Daten vom ${new Date(Math.min(...cAt)).toLocaleString('de-CH', {timeZone: TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'})}.`);
-  else if (nErr && Object.values(S.errors).every((m) => /503|502|504/.test(m))) setStatus('err', `Datenquelle Energy-Charts gerade nicht erreichbar (${Object.values(S.errors)[0]}, ${t}). Das liegt nicht an der App, bitte später erneut versuchen.`);
+  else if (nErr && Object.values(S.src).some((v) => v !== 'Energy-Charts')) { const N = {power: 'Erzeugung', pv: 'PV-Hochrechnung', price: 'Preis', flow: 'Grenzflüsse'}; setStatus('err', `Aktualisiert ${t} · Energy-Charts gestört, Ersatzquellen aktiv. Fehlt solange: ${Object.keys(S.errors).map((k) => N[k] || k).join(', ')}.`); }
+  else if (nErr && Object.values(S.errors).every((m) => /503|502|504/.test(m))) setStatus('err', `Datenquelle Energy-Charts gerade nicht erreichbar (${t}). Das liegt nicht an der App, bitte später erneut versuchen.`);
   else if (nErr === 5 || (nErr && Object.values(S.errors).every((m) => /fetch|Failed|Load/i.test(m)))) setStatus('err', PROXY ? `Keine Verbindung über den Proxy (${t}). Proxy-Adresse in config.json prüfen.` : `Datenquellen blockieren direkte Abfragen (${t}). Bitte Proxy-Adresse in config.json eintragen.`);
   else if (nErr) { const N = {power: 'Erzeugung', pv: 'PV', price: 'Preis', flow: 'Grenzflüsse', fx: 'Wechselkurs', tarife: 'Tarife'}; setStatus('err', `Aktualisiert ${t} · nicht erreichbar: ` + Object.entries(S.errors).map(([k, m]) => `${N[k] || k} (${m === 'HTTP 429' ? 'zu viele Anfragen, kommt beim nächsten Laden' : m})`).join(', ')); }
   else setStatus('', `Aktualisiert ${t} · Kurs EUR/CHF ${nf(S.fx, 4)} (${S.fxSrc})`);
+  const ers = Object.entries(S.src).filter(([, v]) => v !== 'Energy-Charts');
+  if (ers.length) { const N = {power: 'Erzeugung', price: 'Preis', flow: 'Grenzflüsse'}; $('status').textContent += ' · Ersatzquelle: ' + ers.map(([k, v]) => `${N[k] || k} von ${v}`).join(', '); }
 }
 
 /* ---------- Auswertung ---------- */
@@ -510,7 +629,24 @@ function renderMix() {
   ds.push({label: 'Netto-Import', data: P.map((r) => Math.max(0, r.cross_border_electricity_trading || 0) / 1000), backgroundColor: 'rgba(213,43,30,.35)', borderColor: COL.import, borderWidth: 0, fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({label: 'Nicht erfasst (Differenz)', data: P.map((r) => balance(r, pvH.get(r.t)).gap / 1000), backgroundColor: 'rgba(160,170,190,.28)', borderColor: 'rgba(160,170,190,.8)', borderWidth: 1, borderDash: [3, 3], fill: true, pointRadius: 0, stack: 's', order: 2});
   ds.push({type: 'line', label: 'Verbrauch', data: P.map((r) => r.load != null ? r.load / 1000 : null), borderColor: css('--ink'), borderWidth: 2.2, pointRadius: 0, fill: false, order: 1});
-  chart('c-mix', {type: 'line', times: P.map((r) => r.t), data: {labels, datasets: ds}, options: baseOpts({
+  /* Import/Export-Bilanz je Tag in GWh (stündliche Werte in MW) */
+  const bil = new Map();
+  for (const r of P) { const v = r.cross_border_electricity_trading; if (v == null) continue; const d = ymd(new Date(r.t)); if (!bil.has(d)) bil.set(d, {imp: 0, exp: 0, last: r.t}); const b = bil.get(d); if (v >= 0) b.imp += v / 1000; else b.exp -= v / 1000; b.last = r.t; }
+  const saldoTxt = [...bil].map(([d, b]) => {
+    const n = b.imp - b.exp, heute = d === ymd(new Date());
+    return `${heute ? 'Heute bis ' + hhmm(b.last + 3600e3) : dayLab(Date.parse(d + 'T12:00:00Z'))}: Import ${nf(b.imp, 1)} · Export ${nf(b.exp, 1)} · Saldo ${n >= 0 ? '+' : '−'}${nf(Math.abs(n), 1)} GWh`;
+  });
+  const saldoPlugin = {id: 'saldo', afterDatasetsDraw(ch) {
+    if (!saldoTxt.length) return;
+    const c = ch.ctx, {left, top} = ch.chartArea, small = ch.width < 560;
+    c.save(); c.font = `600 ${small ? 11 : 12}px Inter, sans-serif`;
+    const lines = small ? saldoTxt.map((x) => x.replace(/Import .* · Saldo/, 'Saldo')) : saldoTxt;
+    const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 16, h = lines.length * 17 + 10;
+    c.fillStyle = 'rgba(11,18,32,.82)'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
+    c.beginPath(); c.roundRect ? c.roundRect(left + 6, top + 6, w, h, 6) : c.rect(left + 6, top + 6, w, h); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff'; lines.forEach((l, i) => c.fillText(l, left + 14, top + 22 + i * 17)); c.restore();
+  }};
+  chart('c-mix', {type: 'line', times: P.map((r) => r.t), plugins: [saldoPlugin], data: {labels, datasets: ds}, options: baseOpts({
     scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 18}}, y: {stacked: true, beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}},
     plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}}
   })});
@@ -548,8 +684,8 @@ function renderFlows() {
   chart('c-grenz', {type: 'bar', data: {labels: LAND.map((x) => x[1]), datasets: [{data: LAND.map(([k]) => l[k]), backgroundColor: LAND.map(([k]) => l[k] >= 0 ? COL.import : '#2f7fd8'), borderRadius: 4, barThickness: 22}]},
     options: baseOpts({indexAxis: 'y', interaction: {mode: 'nearest', intersect: true}, plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => (c.parsed.x >= 0 ? 'Import ' : 'Export ') + nf(Math.abs(c.parsed.x), 2) + ' GW'}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}, y: {grid: {display: false}, ticks: {color: css('--ink'), font: {size: 13}}}}})});
-  $('grenz-n').textContent = 'Physikalische Flüsse, Viertelstunde ab ' + hhmm(l.t) + '. Rot = Import in die Schweiz, blau = Export. Summe: ' + (l.sum >= 0 ? 'Import ' : 'Export ') + nf(Math.abs(l.sum), 2) + ' GW.';
-  chart('c-grenzt', {type: 'line', times: F.map((r) => r.t), data: {labels: F.map((r) => hhmm(r.t)), datasets: LAND.map(([k, n, c]) => ({label: n, data: F.map((r) => r[k]), borderColor: k === 'germany' ? inkGer : c, backgroundColor: k === 'germany' ? inkGer : c, pointRadius: 0, borderWidth: 2}))},
+  $('grenz-n').textContent = 'Physikalische Flüsse, Wert ab ' + hhmm(l.t) + '. Rot = Import in die Schweiz, blau = Export. Summe: ' + (l.sum >= 0 ? 'Import ' : 'Export ') + nf(Math.abs(l.sum), 2) + ' GW.';
+  chart('c-grenzt', {type: 'line', times: F.map((r) => r.t), data: {labels: F.map((r) => hhmm(r.t)), datasets: LAND.map(([k, n, c]) => ({label: (() => { const step = F.length > 1 ? (F[1].t - F[0].t) / 3600e3 : 1, e = F.reduce((a, r) => a + (r[k] || 0) * step, 0); return `${n} ${e >= 0 ? '+' : '−'}${nf(Math.abs(e), 1)} GWh`; })(), data: F.map((r) => r[k]), borderColor: k === 'germany' ? inkGer : c, backgroundColor: k === 'germany' ? inkGer : c, pointRadius: 0, borderWidth: 2}))},
     options: baseOpts({plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}},
       scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 20}}, y: {grid: {color: (c) => c.tick.value === 0 ? css('--muted') : css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}}})});
 }
