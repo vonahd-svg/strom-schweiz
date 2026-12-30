@@ -56,6 +56,7 @@ button.btn:hover{border-color:#fff}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .grid2>.card{margin-bottom:0}
 .card h2{font:700 20px/1.2 "Inter Tight",sans-serif;letter-spacing:-.01em;margin:0 0 4px}
+.bilanz{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .card .note{font-size:14px;color:var(--muted);margin:0 0 12px;max-width:75ch}
 .chart{position:relative;height:320px}
 .chart.sm{height:240px}.chart.xs{height:200px}
@@ -121,6 +122,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
 
   <section class="card" id="mix">
     <h2 id="mix-h">Erzeugung und Verbrauch</h2>
+    <div class="bilanz" id="mix-bilanz"></div>
     <p class="note">Stündliche Erzeugung nach Technologie, PV als Hochrechnung, darauf der Netto-Import. Die Linie ist der Landesverbrauch. Grau gestrichelt ist die Differenz: Produktion, die Swissgrid nicht in Echtzeit an ENTSO-E meldet (u.a. Kleinwasserkraft, Kehrichtverbrennung, Biomasse), plus Meldelücken der letzten Stunden. Gestern und heute.</p>
     <div class="chart"><canvas id="c-mix" role="img" aria-label="Gestapelte Erzeugung nach Technologie mit Import und Verbrauchslinie"></canvas></div>
   </section>
@@ -673,18 +675,8 @@ function renderMix() {
     const n = b.imp - b.exp, heute = d === ymd(new Date());
     return `${heute ? 'Heute bis ' + hhmm(b.last + 3600e3) : dayLab(Date.parse(d + 'T12:00:00Z'))}: Import ${nf(b.imp, 1)} · Export ${nf(b.exp, 1)} · Saldo ${n >= 0 ? '+' : '−'}${nf(Math.abs(n), 1)} GWh`;
   });
-  const saldoPlugin = {id: 'saldo', afterDatasetsDraw(ch) {
-    if (!saldoTxt.length) return;
-    const c = ch.ctx, {right, top} = ch.chartArea, small = ch.width < 560;
-    c.save(); c.font = `600 ${small ? 11 : 12}px Inter, sans-serif`;
-    const lines = small ? saldoTxt.map((x) => x.replace(/Import .* · Saldo/, 'Saldo')) : saldoTxt;
-    const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 16, h = lines.length * 17 + 10;
-    c.fillStyle = 'rgba(11,18,32,.82)'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
-    const x0 = right - w - 6;
-    c.beginPath(); c.roundRect ? c.roundRect(x0, top + 6, w, h, 6) : c.rect(x0, top + 6, w, h); c.fill(); c.stroke();
-    c.fillStyle = '#ffffff'; lines.forEach((l, i) => c.fillText(l, x0 + 8, top + 22 + i * 17)); c.restore();
-  }};
-  chart('c-mix', {type: 'line', times: P.map((r) => r.t), plugins: [saldoPlugin], data: {labels, datasets: ds}, options: baseOpts({
+  $('mix-bilanz').replaceChildren(...saldoTxt.map((t) => { const e = document.createElement('span'); e.textContent = t; return e; }));
+  chart('c-mix', {type: 'line', times: P.map((r) => r.t), data: {labels, datasets: ds}, options: baseOpts({
     scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 18}}, y: {stacked: true, beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}},
     plugins: {legend: {position: 'bottom', labels: {color: css('--muted'), boxWidth: 10, boxHeight: 10}}, tooltip: {callbacks: {label: (c) => `${c.dataset.label}: ${nf(c.parsed.y, 2)} GW`}}}
   })});
