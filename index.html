@@ -133,7 +133,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
     </section>
     <section class="card">
       <h2>Solarstrom heute</h2>
-      <p class="note">Hochrechnung der gesamten Schweizer PV-Leistung in 5-Minuten-Schritten.</p>
+      <p class="note" id="pv-n">Hochrechnung der gesamten Schweizer PV-Leistung in 5-Minuten-Schritten.</p>
       <div class="chart sm"><canvas id="c-pv" role="img" aria-label="PV-Leistung der Schweiz heute"></canvas></div>
       <div class="kv"><div><b id="pv-max">–</b><span>Spitze heute MW</span></div><div><b id="pv-e">–</b><span>Energie heute GWh</span></div></div>
     </section>
@@ -224,7 +224,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
       <p><b>Arbitrage Grossspeicher:</b> Speicher ohne Endverbrauch zahlen kein Netznutzungsentgelt. Marge = Spotpreis jetzt − günstigster Spotpreis der 24 h davor ÷ Wirkungsgrad − Zyklenkosten.</p>
       <p><b>SDL (FCR, Primärregelleistung):</b> Vergütet wird vorgehaltene Leistung, nicht Energie. Der Preis in €/MW/h entspricht etwa Rp. pro kW und Stunde ÷ 10 und ist so mit der Marge pro kWh vergleichbar. Der Standardwert 15 €/MW/h ist ein Richtwert (rund 60 € pro MW und 4-h-Block). Swissgrid verlangt mindestens 1 MW, kleine Speicher brauchen einen Pool.</p>
       <p><b>Peak-Shaving:</b> Hängt vom Lastgang des Standorts ab, nicht vom Börsenpreis. Gerechnet wird mit einem gesenkten Monatsmaximum von 1 kW pro kW Speicherleistung.</p>
-      <p><b>PV morgen:</b> Für morgen nimmt die App das PV-Profil von heute an.</p>
+      <p><b>PV morgen:</b> Aus der Einstrahlungsprognose (Open-Meteo), sonst das PV-Profil von heute.</p>
     </details>
   </section>
 
@@ -492,6 +492,25 @@ async function entsoePower(start, end) {
   if (!out.length) throw new Error('ENTSO-E ohne Erzeugung');
   return out;
 }
+/* PV-Ersatz: Einstrahlung auf geneigte Fläche (Open-Meteo) an 9 Orten × installierte Leistung × Systemfaktor */
+const PV_GW = 10.8;   /* Ende 2025: 9.5 GW (Swissolar), plus geschätzter Zubau 2026 */
+const PV_PR = 0.70;   /* Systemfaktor inkl. Ausrichtung, Verschattung, Verluste (≈ 8 TWh bei 9 GW im Jahr 2025) */
+const PV_ORTE = [[47.38, 8.54], [46.95, 7.45], [47.56, 7.59], [47.05, 8.31], [47.42, 9.37], [46.52, 6.63], [46.0, 8.95], [46.85, 9.53], [46.23, 7.36]];
+async function pvModel() {
+  const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + PV_ORTE.map((o) => o[0]).join(',') + '&longitude=' + PV_ORTE.map((o) => o[1]).join(',') +
+    '&minutely_15=global_tilted_irradiance&tilt=30&azimuth=0&past_days=1&forecast_days=2&timezone=UTC';
+  const j = await getJSON(u, 1), arr = Array.isArray(j) ? j : [j];
+  const base = arr[0].minutely_15; if (!base || !base.time) throw new Error('Open-Meteo ohne Daten');
+  const out = base.time.map((ts, i) => {
+    const vals = arr.map((a) => a.minutely_15.global_tilted_irradiance[i]).filter((v) => v != null);
+    const gti = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : 0;
+    return {t: Date.parse(ts + 'Z'), solar_solarlog: 0, solar_additional_extrapolation: PV_GW * 1000 * PV_PR * gti / 1000};
+  });
+  S.pvFc = out;
+  const jetzt = Date.now(), r = out.filter((x) => x.t <= jetzt);
+  if (!r.length) throw new Error('Open-Meteo ohne Werte');
+  return r;
+}
 /* Probiert Quellen der Reihe nach, merkt sich die genutzte */
 async function firstOk(key, tries) {
   const errs = [];
@@ -512,7 +531,7 @@ async function loadAll() {
     power: firstOk('power', [
       ['Energy-Charts', () => getJSON(`${API}public_power?country=ch&start=${gestern}&end=${heute}`).then(rows)],
       ['ENTSO-E', () => entsoePower(t0, t1)]]).then((r) => S.power = r),
-    pv: firstOk('pv', [['Energy-Charts', () => getJSON(`${API}public_power?country=ch&subtype=solarlog&start=${gestern}&end=${heute}`).then(rows)]]).then((r) => S.pv = r),
+    pv: firstOk('pv', [['Energy-Charts', () => getJSON(`${API}public_power?country=ch&subtype=solarlog&start=${gestern}&end=${heute}`).then(rows)], ['Wettermodell', pvModel]]).then((r) => S.pv = r),
     price: firstOk('price', [
       ['Energy-Charts', () => getJSON(`${API}price?bzn=CH&start=${gestern}&end=${morgen}`).then(rows)],
       ['SMARD', () => smardPrice(t0, t2)],
@@ -545,7 +564,7 @@ async function loadAll() {
   else if (nErr) { const N = {power: 'Erzeugung', pv: 'PV', price: 'Preis', flow: 'Grenzflüsse', fx: 'Wechselkurs', tarife: 'Tarife'}; setStatus('err', `Aktualisiert ${t} · nicht erreichbar: ` + Object.entries(S.errors).map(([k, m]) => `${N[k] || k} (${m === 'HTTP 429' ? 'zu viele Anfragen, kommt beim nächsten Laden' : m})`).join(', ')); }
   else setStatus('', `Aktualisiert ${t} · Kurs EUR/CHF ${nf(S.fx, 4)} (${S.fxSrc})`);
   const ers = Object.entries(S.src).filter(([, v]) => v !== 'Energy-Charts');
-  if (ers.length) { const N = {power: 'Erzeugung', price: 'Preis', flow: 'Grenzflüsse'}; $('status').textContent += ' · Ersatzquelle: ' + ers.map(([k, v]) => `${N[k] || k} von ${v}`).join(', '); }
+  if (ers.length) { const N = {power: 'Erzeugung', pv: 'PV', price: 'Preis', flow: 'Grenzflüsse'}; $('status').textContent += ' · Ersatzquelle: ' + ers.map(([k, v]) => `${N[k] || k} von ${v}`).join(', '); }
 }
 
 /* ---------- Auswertung ---------- */
@@ -566,7 +585,8 @@ function priceNow() {
 }
 function lastPower() {
   const p = (S.power || []).filter((r) => r.load != null && r.nuclear != null);
-  return p[p.length - 1];
+  const mitImport = p.filter((r) => r.cross_border_electricity_trading != null);
+  return mitImport[mitImport.length - 1] || p[p.length - 1];
 }
 /* Verbrauch minus (gemeldete Erzeugung + PV + Netto-Import): Erzeugung ohne Echtzeitmeldung */
 function balance(r, pv) {
@@ -638,13 +658,14 @@ function renderMix() {
   });
   const saldoPlugin = {id: 'saldo', afterDatasetsDraw(ch) {
     if (!saldoTxt.length) return;
-    const c = ch.ctx, {left, top} = ch.chartArea, small = ch.width < 560;
+    const c = ch.ctx, {right, top} = ch.chartArea, small = ch.width < 560;
     c.save(); c.font = `600 ${small ? 11 : 12}px Inter, sans-serif`;
     const lines = small ? saldoTxt.map((x) => x.replace(/Import .* · Saldo/, 'Saldo')) : saldoTxt;
     const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 16, h = lines.length * 17 + 10;
     c.fillStyle = 'rgba(11,18,32,.82)'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1;
-    c.beginPath(); c.roundRect ? c.roundRect(left + 6, top + 6, w, h, 6) : c.rect(left + 6, top + 6, w, h); c.fill(); c.stroke();
-    c.fillStyle = '#ffffff'; lines.forEach((l, i) => c.fillText(l, left + 14, top + 22 + i * 17)); c.restore();
+    const x0 = right - w - 6;
+    c.beginPath(); c.roundRect ? c.roundRect(x0, top + 6, w, h, 6) : c.rect(x0, top + 6, w, h); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff'; lines.forEach((l, i) => c.fillText(l, x0 + 8, top + 22 + i * 17)); c.restore();
   }};
   chart('c-mix', {type: 'line', times: P.map((r) => r.t), plugins: [saldoPlugin], data: {labels, datasets: ds}, options: baseOpts({
     scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 18}}, y: {stacked: true, beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' GW'}}},
@@ -669,6 +690,9 @@ function renderPv() {
   const R = (S.pv || []).filter((r) => r.solar_solarlog != null && ymd(new Date(r.t)) === heute);
   if (!R.length) return failChart('c-pv', 'PV-Hochrechnung nicht verfügbar' + (S.errors.pv ? ' (' + S.errors.pv + ')' : '') + '.');
   const v = R.map((r) => (r.solar_solarlog || 0) + (r.solar_additional_extrapolation || 0));
+  $('pv-n').textContent = S.src.pv === 'Wettermodell'
+    ? `Ersatz, solange Energy-Charts gestört ist: Modell aus der Sonneneinstrahlung an 9 Orten (Open-Meteo, Viertelstunden) × ${nf(PV_GW, 1)} GW installierte Leistung × Systemfaktor ${nf(PV_PR, 2)}. Schnee auf den Modulen ist nicht berücksichtigt.`
+    : 'Hochrechnung der gesamten Schweizer PV-Leistung in 5-Minuten-Schritten (Energy-Charts, Solar-Log-Stichprobe).';
   chart('c-pv', {type: 'line', times: R.map((r) => r.t), data: {labels: R.map((r) => hhmm(r.t)), datasets: [{label: 'PV Schweiz', data: v, borderColor: '#d89c00', backgroundColor: 'rgba(242,183,5,.35)', fill: true, pointRadius: 0, borderWidth: 1.5}]},
     options: baseOpts({plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => nf(c.parsed.y, 0) + ' MW'}}}, scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 20}}, y: {beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (x) => x + ' MW'}}}})});
   $('pv-max').textContent = nf(Math.max(...v), 0);
@@ -823,7 +847,8 @@ function stCalc() {
   const eta = Math.min(1, Math.max(.5, ST.eta / 100)), zyk = ST.zyk, fcr = ST.fcr * S.fx / 10;
   /* PV-Stunden: gemessen gestern/heute, morgen = Profil von heute */
   const pvH = pvHourly(), heute = ymd(new Date());
-  const pvAt = (t) => { const h = Math.floor(t / 3600e3) * 3600e3; if (pvH.has(h)) return pvH.get(h); return pvH.get(h - 864e5) || 0; };
+  const fc = new Map(); for (const x of S.pvFc || []) { const h = Math.floor(x.t / 3600e3) * 3600e3; fc.set(h, Math.max(fc.get(h) || 0, x.solar_additional_extrapolation)); }
+  const pvAt = (t) => { const h = Math.floor(t / 3600e3) * 3600e3; if (pvH.has(h)) return pvH.get(h); if (fc.has(h)) return fc.get(h); return pvH.get(h - 864e5) || 0; };
   const pvMax = Math.max(1, ...pvH.values());
   const rows = P.map((r) => { const sp = toRp(r.day_ahead_price); return {t: r.t, spot: sp, pv: pvAt(r.t) > pvMax * 0.2, rueck: 0}; });
   rows.forEach((r) => { r.rueck = (() => { const q = winter(new Date(r.t)) ? 0 : 1; if (T.basis === 'fix') return T.fix[q] + (T.hkn ? T.hkn[q] : 0); if (T.basis === 'spot') { const h = r.spot < 0 ? 0 : T.cap ? Math.max(0, Math.min(T.hkn[q], T.cap - r.spot)) : T.hkn[q]; return r.spot + h; } return Math.max(T.min, REF_LAST[1] / 10) + T.hkn[q]; })(); });
