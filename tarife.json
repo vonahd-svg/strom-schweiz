@@ -17,7 +17,7 @@
    ],
    "min": 6,
    "cap": 10.96,
-   "energie": "Day-Ahead-Spot; HKN nur bis Energie + HKN 10.96 Rp. (mit Eigenverbrauch, < 100 kW)",
+   "energie": "Day-Ahead-Spot plus HKN. Die HKN wird gekürzt, sodass Energie + HKN höchstens 10.96 Rp. ergeben (Anlagen < 100 kW mit Eigenverbrauch)",
    "url": "https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf"
   },
   {

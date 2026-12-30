@@ -113,7 +113,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
   <section class="tiles" aria-label="Kennzahlen">
     <div class="tile"><div class="lab">Verbrauch (Last)</div><div class="v"><span id="k-last">–</span><small>GW</small></div><div class="s" id="k-last-s">&nbsp;</div></div>
     <div class="tile"><div class="lab">Inlanderzeugung gemeldet</div><div class="v"><span id="k-prod">–</span><small>GW</small></div><div class="s" id="k-prod-s">gemeldete Kraftwerke + PV</div></div>
-    <div class="tile"><div class="lab">PV Schweiz (Hochrechnung)</div><div class="v"><span id="k-pv">–</span><small>MW</small></div><div class="s" id="k-pv-s">&nbsp;</div></div>
+    <div class="tile"><div class="lab">PV Schweiz heute</div><div class="v"><span id="k-pv">–</span><small>GWh</small></div><div class="s" id="k-pv-s">&nbsp;</div></div>
     <div class="tile"><div class="lab" id="k-imp-l">Netto-Import</div><div class="v"><span id="k-imp">–</span><small>GW</small></div><div class="s" id="k-imp-s">&nbsp;</div></div>
     <div class="tile accent"><div class="lab">Strompreis jetzt</div><div class="v"><span id="k-preis">–</span><small>Rp./kWh</small></div><div class="s" id="k-preis-s">Day-Ahead Börse CH</div></div>
     <div class="tile"><div class="lab">Ø Preis morgen</div><div class="v"><span id="k-morgen">–</span><small>Rp./kWh</small></div><div class="s" id="k-morgen-s">&nbsp;</div></div>
@@ -202,7 +202,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
     <h2 id="st-h">Speicher-Strategie: was lohnt sich wann?</h2>
     <p class="note">Wert einer kWh, die der Speicher zum jeweiligen Zeitpunkt abgibt, nach Abzug der günstigsten Ladung in den 24 Stunden davor, der Verluste und der Zyklenkosten. Das Band zeigt die jeweils beste Betriebsart. Richtwerte zum Vergleichen, keine Wirtschaftlichkeitsrechnung.</p>
     <div class="ctrl">
-      <label>Anwendung<select id="st-typ"><option value="heim">Heim/Gewerbe mit PV</option><option value="gross">Grossspeicher ohne Endverbrauch</option></select></label>
+      <label>Anwendung<select id="st-typ"><option value="heim">Heim/Gewerbe mit PV, fixer Tarif</option><option value="dyn">Haushalt mit PV, dynamischer Tarif (EKZ)</option><option value="gross">Grossspeicher ohne Endverbrauch</option></select></label>
       <label>Rückliefertarif<select id="st-werk"></select></label>
       <label>Bezug total, Rp./kWh<input id="st-bezug" type="number" step="0.01" inputmode="decimal"></label>
       <label>davon Energie, Rp./kWh<input id="st-energie" type="number" step="0.01" inputmode="decimal"></label>
@@ -221,6 +221,7 @@ footer{font-size:13px;color:var(--muted);padding-bottom:calc(env(safe-area-inset
     <details style="margin:12px 0 0"><summary>Wie gerechnet wird</summary>
       <p><b>Eigenverbrauch:</b> Entladen ersetzt Netzbezug (Bezug total). Geladen wird aus PV-Überschuss, das kostet die entgangene Rücklieferung. Ohne PV in den 24 h davor müsste aus dem Netz zum vollen Bezugspreis geladen werden.</p>
       <p><b>Einspeisen aus dem Speicher:</b> Erlös ist der Spotpreis der Viertelstunde. Seit 2025 wird bei Speichern mit Endverbrauch das Netznutzungsentgelt für Strom, der aus dem Netz geladen und wieder eingespeist wird, zurückerstattet (StromVG Art. 14a). Die Ladung aus dem Netz kostet dann nur den Energieanteil. Verluste werden nicht erstattet. Ob und wie dein Netzbetreiber das umsetzt, ist im Einzelfall zu prüfen.</p>
+      <p><b>Dynamischer Tarif (EKZ Energie Dynamisch):</b> Der Energiepreis folgt dem Day-Ahead-Spot Schweiz pro Viertelstunde, wird am Vortag bis 18 Uhr publiziert und ist auf den Standardtarif ± 5 Rp./kWh begrenzt. Im Tagesmittel (Standardlastprofil) entspricht er dem Standardtarif. Die App nähert das an: Spotverlauf um das Tagesmittel verschoben auf «davon Energie». Netz und Abgaben bleiben fix. Der dynamische Netztarif 400D schwankt zusätzlich je Trafostation (−5 bis +15 Rp./kWh) und ist nicht enthalten. Voraussetzung: Smart Meter, Netzprodukt 400D, Verbrauch unter 100 MWh.</p>
       <p><b>Arbitrage Grossspeicher:</b> Speicher ohne Endverbrauch zahlen kein Netznutzungsentgelt. Marge = Spotpreis jetzt − günstigster Spotpreis der 24 h davor ÷ Wirkungsgrad − Zyklenkosten.</p>
       <p><b>SDL (FCR, Primärregelleistung):</b> Vergütet wird vorgehaltene Leistung, nicht Energie. Der Preis in €/MW/h entspricht etwa Rp. pro kW und Stunde ÷ 10 und ist so mit der Marge pro kWh vergleichbar. Der Standardwert 15 €/MW/h ist ein Richtwert (rund 60 € pro MW und 4-h-Block). Swissgrid verlangt mindestens 1 MW, kleine Speicher brauchen einen Pool.</p>
       <p><b>Peak-Shaving:</b> Hängt vom Lastgang des Standorts ab, nicht vom Börsenpreis. Gerechnet wird mit einem gesenkten Monatsmaximum von 1 kW pro kW Speicherleistung.</p>
@@ -264,7 +265,8 @@ const $ = (id) => document.getElementById(id);
 const nf = (v, d = 1) => v == null || isNaN(v) ? '–' : v.toLocaleString('de-CH', {minimumFractionDigits: d, maximumFractionDigits: d});
 const hhmm = (t) => new Date(t).toLocaleTimeString('de-CH', {timeZone: TZ, hour: '2-digit', minute: '2-digit'});
 const dayLab = (t) => new Date(t).toLocaleDateString('de-CH', {timeZone: TZ, weekday: 'short', day: 'numeric', month: 'numeric'});
-const ymd = (d) => new Intl.DateTimeFormat('sv-SE', {timeZone: TZ}).format(d);
+const YMD_FMT = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Zurich'});
+const ymd = (d) => YMD_FMT.format(d);
 let probe = null;
 const css = (n) => {
   if (!probe) { probe = document.createElement('span'); probe.style.display = 'none'; document.body.append(probe); }
@@ -282,7 +284,7 @@ const TECH = [
 
 /* Rückliefertarife (Rp./kWh, < 30 kW, exkl. MWST). hkn: [Q1/Q4, Q2/Q3] */
 let TARIFE = [
-  {werk: 'EKZ', bezug: 23.87, bezugEnergie: 11.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/elektrizitaetswerke-des-kantons-zuerich-ekz/2027/h4/standard',  jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [3.0, 0.5], min: 6.0, cap: 10.96, energie: 'Day-Ahead-Spot; HKN nur bis Energie + HKN 10.96 Rp. (mit Eigenverbrauch, < 100 kW)', url: 'https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf'},
+  {werk: 'EKZ', bezug: 23.87, bezugEnergie: 11.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/elektrizitaetswerke-des-kantons-zuerich-ekz/2027/h4/standard',  jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [3.0, 0.5], min: 6.0, cap: 10.96, energie: 'Day-Ahead-Spot plus HKN. Die HKN wird gekürzt, sodass Energie + HKN höchstens 10.96 Rp. ergeben (Anlagen < 100 kW mit Eigenverbrauch)', url: 'https://www.ekz.ch/dam/ekz/angebote/strom/tarife/tarife-2027/ekz-rueckliefertarife-2027.pdf'},
   {werk: 'AEW Spotmarktpreis', bezug: 29.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard',  jahr: 2027, modell: 'Spot dynamisch', basis: 'spot', hkn: [0, 0], min: 6.0, energie: 'Day-Ahead-Spot, Viertelstunde', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Spotmarktpreis_2027.pdf'},
   {werk: 'AEW Fixpreis', bezug: 29.86, bezugQ: 'ElCom H4, Median der Gemeinden', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/aew-energie-ag/2027/h4/standard',  jahr: 2027, modell: 'Fixpreis', basis: 'fix', fix: [8.20, 8.20], hkn: null, energie: '8.20 inkl. HKN (2–30 kW)', url: 'https://www.aew.ch/sites/default/files/2026-08/AEW_Ruecklieferung_Fixpreis_2027.pdf'},
   {werk: 'Stadtwerk Winterthur', bezug: 28.09, bezugQ: 'ElCom H4', bezugUrl: 'https://sec-energy.ch/tools-daten/maschinenlesbare-tarifdaten/versorger/stadtwerk-winterthur/2027/h4/standard',  jahr: 2026, modell: 'Saisonaler Fixpreis', basis: 'fix', fix: [9.50, 8.00], hkn: [3.50, 2.00], energie: '9.50 Winter / 8.00 Sommer (mit Eigenverbrauch)', url: 'https://stadtwerk.winterthur.ch/dam/jcr:a3d44045-9f50-4f71-9cda-fdc2841ef0ec/Produktblatt%20Einspeiseverg%C3%BCtung%202026.pdf'},
@@ -594,6 +596,17 @@ function balance(r, pv) {
   const imp = r.cross_border_electricity_trading || 0;
   return {prod, imp, gap: Math.max(0, (r.load || 0) - prod - imp)};
 }
+/* PV-Energie eines Tages aus den Zeitreihen, Schrittweite aus den Zeitstempeln */
+function pvEnergy(day) {
+  const R = (S.pv || []).filter((r) => r.solar_solarlog != null && ymd(new Date(r.t)) === day);
+  let gwh = 0, max = 0;
+  for (let i = 0; i < R.length; i++) {
+    const v = (R[i].solar_solarlog || 0) + (R[i].solar_additional_extrapolation || 0);
+    const step = (i + 1 < R.length ? R[i + 1].t - R[i].t : (i > 0 ? R[i].t - R[i - 1].t : 3600e3)) / 3600e3;
+    gwh += v * Math.min(step, 1) / 1000; max = Math.max(max, v);
+  }
+  return {gwh, max};
+}
 function corr(xs, ys) {
   const n = xs.length; if (n < 3) return null;
   const mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n;
@@ -621,7 +634,11 @@ function renderTiles() {
   }
   const pvRows = (S.pv || []).filter((r) => r.solar_solarlog != null);
   const pl = pvRows[pvRows.length - 1];
-  if (pl) { $('k-pv').textContent = nf((pl.solar_solarlog || 0) + (pl.solar_additional_extrapolation || 0), 0); $('k-pv-s').textContent = 'Stand ' + hhmm(pl.t); }
+  if (pl) {
+    const e = pvEnergy(ymd(new Date())), jetzt = (pl.solar_solarlog || 0) + (pl.solar_additional_extrapolation || 0);
+    $('k-pv').textContent = nf(e.gwh, 1);
+    $('k-pv-s').textContent = (jetzt < 1 ? 'jetzt 0 MW (dunkel)' : 'jetzt ' + nf(jetzt, 0) + ' MW') + ' · Spitze ' + nf(e.max, 0) + ' MW' + (S.src.pv === 'Wettermodell' ? ' · Modell' : '');
+  }
   const pn = priceNow();
   if (pn && S.fx) { $('k-preis').textContent = nf(toRp(pn.day_ahead_price), 2); $('k-preis-s').textContent = 'Viertelstunde ab ' + hhmm(pn.t) + ' · ' + nf(pn.day_ahead_price, 0) + ' €/MWh'; }
   const tm = ymd(new Date(Date.now() + 864e5)), pm = (S.price || []).filter((r) => ymd(new Date(r.t)) === tm);
@@ -696,7 +713,7 @@ function renderPv() {
   chart('c-pv', {type: 'line', times: R.map((r) => r.t), data: {labels: R.map((r) => hhmm(r.t)), datasets: [{label: 'PV Schweiz', data: v, borderColor: '#d89c00', backgroundColor: 'rgba(242,183,5,.35)', fill: true, pointRadius: 0, borderWidth: 1.5}]},
     options: baseOpts({plugins: {legend: {display: false}, tooltip: {callbacks: {label: (c) => nf(c.parsed.y, 0) + ' MW'}}}, scales: {x: {grid: {color: css('--grid')}, ticks: {color: css('--muted'), maxRotation: 0, autoSkipPadding: 20}}, y: {beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (x) => x + ' MW'}}}})});
   $('pv-max').textContent = nf(Math.max(...v), 0);
-  $('pv-e').textContent = nf(v.reduce((a, b) => a + b, 0) * 5 / 60 / 1000, 2);
+  $('pv-e').textContent = nf(pvEnergy(heute).gwh, 2);
 }
 
 const LAND = [['france', 'Frankreich', '#2f7fd8'], ['germany', 'Deutschland', '#0b1220'], ['austria', 'Österreich', '#d52b1e'], ['italy', 'Italien', '#46b29d']];
@@ -816,6 +833,7 @@ const STRAT = {
   eigen: ['Entladen: Eigenverbrauch', '#2f7fd8'],
   einsp: ['Entladen: ins Netz (Preisspitze)', '#d52b1e'],
   arbL: ['Laden aus dem Netz (günstig)', '#46b29d'],
+  dynL: ['Laden aus dem Netz (Tarif tief)', '#46b29d'],
   arbE: ['Entladen: Arbitrage', '#d52b1e'],
   fcr: ['SDL anbieten (FCR)', '#7c5cc4'],
   halten: ['Halten', 'rgba(148,160,180,.35)']
@@ -850,14 +868,29 @@ function stCalc() {
   const fc = new Map(); for (const x of S.pvFc || []) { const h = Math.floor(x.t / 3600e3) * 3600e3; fc.set(h, Math.max(fc.get(h) || 0, x.solar_additional_extrapolation)); }
   const pvAt = (t) => { const h = Math.floor(t / 3600e3) * 3600e3; if (pvH.has(h)) return pvH.get(h); if (fc.has(h)) return fc.get(h); return pvH.get(h - 864e5) || 0; };
   const pvMax = Math.max(1, ...pvH.values());
-  const rows = P.map((r) => { const sp = toRp(r.day_ahead_price); return {t: r.t, spot: sp, pv: pvAt(r.t) > pvMax * 0.2, rueck: 0}; });
+  const rows = P.map((r) => { const sp = toRp(r.day_ahead_price); return {t: r.t, d: ymd(new Date(r.t)), spot: sp, pv: pvAt(r.t) > pvMax * 0.2, rueck: 0}; });
+  const q25Of = (key) => { const m = new Map(); for (const r of rows) { if (!m.has(r.d)) m.set(r.d, []); m.get(r.d).push(r[key]); } for (const [d, a] of m) { a.sort((x, y) => x - y); m.set(d, a[Math.floor(a.length * 0.25)]); } return m; };
   rows.forEach((r) => { r.rueck = (() => { const q = winter(new Date(r.t)) ? 0 : 1; if (T.basis === 'fix') return T.fix[q] + (T.hkn ? T.hkn[q] : 0); if (T.basis === 'spot') { const h = r.spot < 0 ? 0 : T.cap ? Math.max(0, Math.min(T.hkn[q], T.cap - r.spot)) : T.hkn[q]; return r.spot + h; } return Math.max(T.min, REF_LAST[1] / 10) + T.hkn[q]; })(); });
+  /* Dynamischer Energietarif EKZ, angenähert: Spotverlauf um das Tagesmittel verschoben auf den Standard-Energiepreis,
+     begrenzt auf Standard ± 5 Rp./kWh (EKZ: e_t = k·Spot + Offset, Preisparität mit dem Standardlastprofil) */
+  const dayMean = new Map();
+  for (const r of rows) { if (!dayMean.has(r.d)) dayMean.set(r.d, []); dayMean.get(r.d).push(r.spot); }
+  const means = new Map([...dayMean].map(([d, a]) => [d, a.reduce((x, y) => x + y, 0) / a.length]));
+  const E = +ST.energie, B = +ST.bezug;
+  rows.forEach((r) => { r.eDyn = Math.max(E - 5, Math.min(E + 5, r.spot - means.get(r.d) + E)); r.bDyn = B - E + r.eDyn; });
+  const q25B = q25Of('bDyn'), q25S = q25Of('spot');
   const W = 96; /* 24 h in Viertelstunden */
   for (let i = 0; i < rows.length; i++) {
-    let pvMin = Infinity, spMin = Infinity;
-    for (let j = Math.max(0, i - W); j < i; j++) { if (rows[j].pv) pvMin = Math.min(pvMin, rows[j].rueck); spMin = Math.min(spMin, rows[j].spot); }
+    let pvMin = Infinity, spMin = Infinity, bMin = Infinity, eMin = Infinity;
+    for (let j = Math.max(0, i - W); j < i; j++) { if (rows[j].pv) pvMin = Math.min(pvMin, rows[j].rueck); spMin = Math.min(spMin, rows[j].spot); bMin = Math.min(bMin, rows[j].bDyn); eMin = Math.min(eMin, rows[j].eDyn); }
     const r = rows[i];
-    if (ST.typ === 'heim') {
+    if (ST.typ === 'dyn') {
+      const ladeEigen = Math.min(pvMin, bMin, r.bDyn), ladeNetz = Math.min(pvMin, eMin, r.eDyn);
+      r.mEigen = r.bDyn - ladeEigen / eta - zyk;
+      r.mEinsp = r.spot - ladeNetz / eta - zyk;
+      r.mFcr = fcr;
+      r.best = r.pv && r.rueck < r.bDyn ? 'pv' : (r.bDyn <= q25B.get(r.d) ? 'dynL' : (r.mEinsp > r.mEigen && r.mEinsp > 0 ? 'einsp' : (r.mEigen > 0 ? 'eigen' : 'halten')));
+    } else if (ST.typ === 'heim') {
       const ladeEigen = Math.min(pvMin, ST.bezug), ladeNetz = Math.min(pvMin, ST.energie);
       r.mEigen = ST.bezug - ladeEigen / eta - zyk;
       r.mEinsp = r.spot - ladeNetz / eta - zyk;
@@ -866,18 +899,25 @@ function stCalc() {
     } else {
       r.mArb = spMin === Infinity ? null : r.spot - spMin / eta - zyk;
       r.mFcr = fcr;
-      const day = P.filter((x) => ymd(new Date(x.t)) === ymd(new Date(r.t))).map((x) => x.day_ahead_price).sort((a, b) => a - b);
-      const q25 = day[Math.floor(day.length * 0.25)];
-      r.best = P[i].day_ahead_price <= q25 ? 'arbL' : (r.mArb != null && r.mArb > fcr ? 'arbE' : 'fcr');
+      r.best = r.spot <= q25S.get(r.d) ? 'arbL' : (r.mArb != null && r.mArb > fcr ? 'arbE' : 'fcr');
     }
   }
   /* Jahreswerte, CHF pro kWh (bzw. kW) und Jahr */
   const refAvg = REF.slice(-4).reduce((a, r) => a + r[1], 0) / 4 / 10;
   const rueckSommer = T.basis === 'fix' ? T.fix[1] + (T.hkn ? T.hkn[1] : 0) : T.basis === 'spot' ? Math.max(T.min || 0, refAvg) + (T.hkn ? T.hkn[1] : 0) : Math.max(T.min, refAvg) + T.hkn[1];
-  const days = [...new Set(P.map((r) => ymd(new Date(r.t))))].map((d) => P.filter((r) => ymd(new Date(r.t)) === d).map((r) => toRp(r.day_ahead_price))).filter((a) => a.length > 80);
+  const byDay = new Map(); for (const r of rows) { if (!byDay.has(r.d)) byDay.set(r.d, []); byDay.get(r.d).push(r); }
+  const days = [...byDay.values()].filter((a) => a.length > 80).map((a) => a.map((r) => r.spot));
   const spreadGross = days.length ? days.reduce((a, d) => a + Math.max(0, Math.max(...d) - Math.min(...d) / eta - zyk), 0) / days.length : 0;
   const spreadHeim = days.length ? days.reduce((a, d) => a + Math.max(0, Math.max(...d) - ST.energie / eta - zyk), 0) / days.length : 0;
-  const jahr = ST.typ === 'heim' ? [
+  const dDays = [...byDay.values()].filter((a) => a.length > 80);
+  const verschiebung = dDays.length ? dDays.reduce((a, d) => a + Math.max(0, Math.max(...d.map((x) => x.bDyn)) - Math.min(...d.map((x) => x.bDyn)) / eta - zyk), 0) / dDays.length : 0;
+  const spreadDyn = dDays.length ? dDays.reduce((a, d) => a + Math.max(0, Math.max(...d.map((x) => x.spot)) - Math.min(...d.map((x) => x.eDyn)) / eta - zyk), 0) / dDays.length : 0;
+  const jahr = ST.typ === 'dyn' ? [
+    ['Eigenverbrauch PV (250 Zyklen)', Math.max(0, ST.bezug - rueckSommer / eta - zyk) * 250 / 100, '#2f7fd8'],
+    ['Netz laden bei tiefem Tarif, später nutzen', verschiebung * 365 / 100, '#46b29d'],
+    ['Netz laden, Spitze einspeisen', spreadDyn * 365 / 100, '#d52b1e'],
+    ['SDL über Pool (FCR)', ST.fcr * S.fx * 8760 / 1000, '#7c5cc4']
+  ] : ST.typ === 'heim' ? [
     ['Eigenverbrauch (250 Zyklen)', Math.max(0, ST.bezug - rueckSommer / eta - zyk) * 250 / 100, '#2f7fd8'],
     ['Netz laden, Spitze einspeisen', spreadHeim * 365 / 100, '#d52b1e'],
     ['SDL über Pool (FCR)', ST.fcr * S.fx * 8760 / 1000, '#7c5cc4'],
@@ -907,14 +947,20 @@ function renderStrat() {
   if (r) {
     $('st-now-a').textContent = STRAT[r.best][0];
     const f = (v) => v == null ? '–' : nf(v, 1) + ' Rp./kWh';
-    $('st-now-w').textContent = ST.typ === 'heim'
+    $('st-now-w').textContent = ST.typ === 'dyn'
+      ? `Bezug jetzt ${f(r.bDyn)} (davon Energie ${f(r.eDyn)}) · Spot ${f(r.spot)} · Eigenverbrauch bringt ${f(r.mEigen)} · Einspeisen aus dem Speicher bringt ${f(r.mEinsp)}`
+      : ST.typ === 'heim'
       ? `Spot ${f(r.spot)} · Eigenverbrauch bringt ${f(r.mEigen)} · Einspeisen aus dem Speicher bringt ${f(r.mEinsp)} · SDL ${nf(r.mFcr, 1)} Rp. pro kW und Stunde (nur über Pool)`
       : `Spot ${f(r.spot)} · Arbitrage-Marge ${f(r.mArb)} · SDL ${nf(r.mFcr, 1)} Rp. pro kW und Stunde`;
     $('st-h').textContent = 'Speicher jetzt: ' + STRAT[r.best][0];
   }
   /* Zeitgrafik */
   const labels = rows.map((x) => (hhmm(x.t) === '00:00' ? dayLab(x.t) : hhmm(x.t)));
-  const ds = ST.typ === 'heim' ? [
+  const ds = ST.typ === 'dyn' ? [
+    {label: 'Bezugspreis dynamisch', data: rows.map((x) => x.bDyn), borderColor: '#94a0b4', borderDash: [2, 3]},
+    {label: 'Eigenverbrauch', data: rows.map((x) => x.mEigen), borderColor: '#2f7fd8'},
+    {label: 'Einspeisen aus Speicher', data: rows.map((x) => x.mEinsp), borderColor: '#ff6b5e'}
+  ] : ST.typ === 'heim' ? [
     {label: 'Eigenverbrauch', data: rows.map((x) => x.mEigen), borderColor: '#2f7fd8'},
     {label: 'Einspeisen aus Speicher', data: rows.map((x) => x.mEinsp), borderColor: '#ff6b5e'},
     {label: 'SDL (FCR) je kW·h', data: rows.map((x) => x.mFcr), borderColor: '#a58cf0', borderDash: [6, 4]}
@@ -935,7 +981,9 @@ function renderStrat() {
   chart('c-strat-j', {type: 'bar', data: {labels: sorted.map((x) => x[0]), datasets: [{data: sorted.map((x) => x[1]), backgroundColor: sorted.map((x) => x[2]), borderRadius: 4, barThickness: 20}]},
     options: baseOpts({indexAxis: 'y', interaction: {mode: 'nearest', intersect: true}, plugins: {legend: {display: false}, tooltip: {callbacks: {label: (x) => nf(x.parsed.x, 0) + ' CHF pro kWh bzw. kW und Jahr'}}},
       scales: {x: {beginAtZero: true, grid: {color: css('--grid')}, ticks: {color: css('--muted'), callback: (v) => v + ' CHF'}}, y: {grid: {display: false}, ticks: {color: css('--ink'), font: {size: 13}}}}})});
-  $('st-jahr-n').textContent = ST.typ === 'heim'
+  $('st-jahr-n').textContent = ST.typ === 'dyn'
+    ? `CHF pro kWh Speicher und Jahr. Dynamischer Energietarif angenähert (Spot um das Tagesmittel verschoben, Standard-Energiepreis ± 5 Rp.). Der dynamische Netztarif 400D ist nicht enthalten, weil er je Trafostation verschieden ist. Die Werte lassen sich nicht addieren.`
+    : ST.typ === 'heim'
     ? `CHF pro kWh Speicher und Jahr, bei 1 kW Leistung je kWh. Eigenverbrauch mit Sommer-Rücklieferung ${nf(c.rueckSommer, 1)} Rp. (Referenz-Marktpreis der letzten 4 Quartale bzw. Fixpreis). Die Werte lassen sich nicht einfach addieren, weil sich die Strategien dieselbe Kapazität teilen.`
     : `CHF pro kW bzw. kWh und Jahr. Arbitrage hochgerechnet aus den Tagesspreizungen dieser Tage, FCR aus dem eingestellten Preis. Real wird beides kombiniert (Value Stacking), die Summe ist eine Obergrenze.`;
 }
